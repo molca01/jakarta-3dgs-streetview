@@ -19,6 +19,11 @@ const JAKARTA = Cesium.Cartesian3.fromDegrees(106.8272, -6.1754, 3500);
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+function median(xs: number[]): number {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+}
+
 function banner(text: string | null): void {
   const el = $("banner");
   el.textContent = text ?? "";
@@ -198,26 +203,31 @@ class App {
     this.gizmo.load(c.calibration, margin());
   }
 
-  /** Median offset between the 3D-Tiles ground and the corridor's road line; returns the new up_m. */
+  /**
+   * Median offset between the 3D-Tiles ground and the corridor's road line; returns the new up_m.
+   * Samples just outside the clipping polygon on both sides: inside it the Google mesh is cut away,
+   * and toggling ClippingPolygonCollection.enabled does not restore it for height picking.
+   * The median rejects hits on buildings and vehicles.
+   */
   private async snapToGround(): Promise<number | null> {
     const c = this.corridor;
     if (!c) return null;
     const pts = c.trajectory.points.filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 25)) === 0);
-    const carto = pts.map((p) => Cesium.Cartographic.fromCartesian(c.toWorld(p.pos)));
-    const roadHeights = carto.map((k) => k.height);
-    const wasClipping = c.clipping;
-    c.setClipEnabled(false);
-    try {
-      const exclude = [...c.splatTilesets()];
-      const sampled = this.google
-        ? await this.viewer.scene.sampleHeightMostDetailed(carto.map((k) => k.clone()), exclude)
-        : carto.map((k) => new Cesium.Cartographic(k.longitude, k.latitude, 0));
-      const diffs = sampled.map((k, i) => (k?.height ?? NaN) - roadHeights[i]).filter(Number.isFinite).sort((a, b) => a - b);
-      if (!diffs.length) return null;
-      return c.calibration.up_m + diffs[diffs.length >> 1];
-    } finally {
-      c.setClipEnabled(wasClipping);
+    const half = c.clipMarginM ?? c.transition.clip_half_width_m ?? 18;
+    const probes: { carto: Cesium.Cartographic; road: number }[] = [];
+    for (const p of pts) {
+      const road = Cesium.Cartographic.fromCartesian(c.toWorld(p.pos)).height;
+      const [fe, fn] = p.forward;
+      for (const d of [half + 3, half + 8, -(half + 3), -(half + 8)]) {
+        const q: Vec3 = [p.pos[0] + fn * d, p.pos[1] - fe * d, p.pos[2]];
+        probes.push({ carto: Cesium.Cartographic.fromCartesian(c.toWorld(q)), road });
+      }
     }
+    if (!this.google) return c.calibration.up_m - median(probes.map((p) => p.road)); // flat globe at h=0
+    const sampled = await this.viewer.scene.sampleHeightMostDetailed(probes.map((p) => p.carto.clone()), c.splatTilesets());
+    const diffs = sampled.map((k, i) => (k?.height ?? NaN) - probes[i].road).filter(Number.isFinite);
+    if (diffs.length < 4) return null;
+    return c.calibration.up_m + median(diffs);
   }
 
   private overview(): void {
