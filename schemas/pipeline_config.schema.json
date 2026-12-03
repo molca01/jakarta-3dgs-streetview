@@ -404,6 +404,11 @@
           "type": "boolean",
           "default": true,
           "description": "fetch OSM roads/signals/crossings (Overpass) into overlays/roads.geojson; needs network"
+        },
+        "building_overlay": {
+          "type": "boolean",
+          "default": true,
+          "description": "fetch OSM building footprints + heights within ~700 m into overlays/buildings.geojson for 3D city context (Google 3D Tiles are flat in Jakarta); needs network"
         }
       }
     }

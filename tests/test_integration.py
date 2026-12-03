@@ -24,7 +24,7 @@ def _cfg(tmp_path, anchors_file):
         "extraction": {}, "masking": {}, "sfm": {"matcher": "sequential"},
         "training": {"backend": "gsplat", "chunk_length_m": 150, "chunk_overlap_m": 25},
         "export": {"output_dir": str(tmp_path / "out" / "synthetic_test"), "format": "3dtiles_spz",
-                   "camera_height_m": 1.5, "road_overlay": False},
+                   "camera_height_m": 1.5, "road_overlay": False, "building_overlay": False},
     })
 
 

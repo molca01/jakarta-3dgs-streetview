@@ -41,3 +41,32 @@ def test_bbox_and_query():
     assert s < -6.2053 and n > -6.2042 and w < 106.8224 and e > 106.8226
     q = overpass_query((s, w, n, e))
     assert "traffic_signals" in q and q.startswith("[out:json]")
+
+
+def _sq(x0, y0, d):
+    return [{"lon": x0, "lat": y0}, {"lon": x0 + d, "lat": y0}, {"lon": x0 + d, "lat": y0 + d},
+            {"lon": x0, "lat": y0 + d}, {"lon": x0, "lat": y0}]
+
+
+def test_building_heights():
+    from pipeline.overlays import building_height
+    assert building_height({"building": "yes", "height": "120 m"})[1] == 120.0
+    assert building_height({"building": "office", "building:levels": "10"})[1:] == (33.0, True)
+    assert building_height({"building": "house"})[1:] == (6.0, False)
+    assert building_height({"building:part": "yes", "height": "50", "min_height": "20"})[:2] == (20.0, 50.0)
+    assert building_height({"building": "yes", "height": "garbage"})[1] == 8.0
+
+
+def test_outline_with_parts_is_dropped():
+    from pipeline.overlays import osm_buildings_to_geojson
+    osm = {"elements": [
+        {"type": "way", "id": 1, "tags": {"building": "yes", "height": "10"}, "geometry": _sq(106.8, -6.2, 0.001)},
+        {"type": "way", "id": 2, "tags": {"building:part": "yes", "height": "150"}, "geometry": _sq(106.8002, -6.1998, 0.0004)},
+        {"type": "way", "id": 3, "tags": {"building": "house"}, "geometry": _sq(106.81, -6.2, 0.0002)},
+        {"type": "way", "id": 4, "tags": {"building": "yes"}, "geometry": _sq(106.82, -6.2, 0.0002)[:3]},  # degenerate
+    ]}
+    fc = osm_buildings_to_geojson(osm)
+    ids = sorted(f["properties"]["osm_id"] for f in fc["features"])
+    assert ids == [2, 3]
+    tower = next(f for f in fc["features"] if f["properties"]["osm_id"] == 2)
+    assert tower["properties"]["height_m"] == 150.0 and tower["properties"]["height_tagged"]

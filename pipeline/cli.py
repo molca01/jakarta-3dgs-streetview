@@ -103,8 +103,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--config", type=Path, required=True)
     d = sub.add_parser("demo", help="write a synthetic corridor into viewer/public/corridors")
     d.add_argument("--out", type=Path, default=None)
-    o = sub.add_parser("overlays", help="fetch OSM road/signal overlay for an exported corridor")
+    o = sub.add_parser("overlays", help="fetch OSM road/signal and building overlays for an exported corridor")
     o.add_argument("--corridor-dir", type=Path, required=True)
+    o.add_argument("--only", choices=["roads", "buildings"], default=None)
     c = sub.add_parser("colab-prep", help="build chunk datasets + one Colab gsplat job per chunk")
     c.add_argument("--config", type=Path, required=True)
     c.add_argument("--data-url", default="", help="URL of the chunk zip instead of embedding it (one chunk only)")
@@ -123,8 +124,11 @@ def main(argv: list[str] | None = None) -> int:
         from .demo import write_demo_corridor
         write_demo_corridor(args.out)
     elif args.cmd == "overlays":
-        from .overlays import write_road_overlay
-        write_road_overlay(args.corridor_dir)
+        from .overlays import write_building_overlay, write_road_overlay
+        if args.only in (None, "roads"):
+            write_road_overlay(args.corridor_dir)
+        if args.only in (None, "buildings"):
+            write_building_overlay(args.corridor_dir)
     elif args.cmd == "colab-prep":
         import importlib.util
         from .config import REPO_ROOT

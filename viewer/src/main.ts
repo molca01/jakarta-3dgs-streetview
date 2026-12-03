@@ -32,10 +32,10 @@ function banner(text: string | null): void {
 
 async function createViewer(): Promise<{ viewer: Cesium.Viewer; google?: Cesium.Cesium3DTileset }> {
   if (ION_TOKEN) Cesium.Ion.defaultAccessToken = ION_TOKEN;
+  const osmLayer = () =>
+    new Cesium.ImageryLayer(new Cesium.OpenStreetMapImageryProvider({ url: "https://tile.openstreetmap.org/", maximumLevel: 19 }));
   const viewer = new Cesium.Viewer("cesiumContainer", {
-    baseLayer: GOOGLE_KEY
-      ? false
-      : new Cesium.ImageryLayer(new Cesium.OpenStreetMapImageryProvider({ url: "https://tile.openstreetmap.org/", maximumLevel: 19 })),
+    baseLayer: GOOGLE_KEY ? false : osmLayer(),
     baseLayerPicker: false, geocoder: false, timeline: false, animation: false, homeButton: false,
     sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false,
     selectionIndicator: false,
@@ -48,7 +48,13 @@ async function createViewer(): Promise<{ viewer: Cesium.Viewer; google?: Cesium.
       viewer.scene.primitives.add(google);
       viewer.scene.globe.show = false;
     } catch (e) {
-      banner(`Google Photorealistic 3D Tiles failed to load: ${(e as Error).message}`);
+      // Cesium rejects with a RequestErrorEvent (statusCode, no message) for HTTP errors
+      const status = (e as { statusCode?: number }).statusCode;
+      const why = status === 429
+        ? "HTTP 429: the key's Map Tiles quota or rate limit is used up (each page load costs one root request; it resets, or raise it in Google Cloud console)"
+        : status ? `HTTP ${status}` : (e as Error).message ?? String(e);
+      banner(`Google Photorealistic 3D Tiles failed to load (${why}). Showing the OSM map instead.`);
+      viewer.imageryLayers.add(osmLayer());
     }
   } else {
     banner("No VITE_GOOGLE_MAPS_API_KEY in viewer/.env — showing a flat OSM globe (no 3D city, no clipping).");
@@ -84,12 +90,13 @@ class App {
     $("copyMetrics").addEventListener("click", () => void this.copyMetrics());
     $<HTMLSelectElement>("corridorSelect").addEventListener("change", (e) =>
       void this.select((e.target as HTMLSelectElement).value));
-    const layer = (id: string, name: "roads" | "flood" | "sensors") =>
+    const layer = (id: string, name: "roads" | "flood" | "sensors" | "buildings") =>
       $<HTMLInputElement>(id).addEventListener("change", (e) => {
         const on = (e.target as HTMLInputElement).checked;
         this.overlays?.setVisible(name, on);
         if (name === "flood") $<HTMLInputElement>("floodDepth").disabled = !on;
       });
+    layer("layerBuildings", "buildings");
     layer("layerRoads", "roads");
     layer("layerFlood", "flood");
     layer("layerSensors", "sensors");
@@ -176,14 +183,16 @@ class App {
     // live feed: ?sensors=<url> or manifest.overlays.sensors; otherwise simulated placeholders
     const live = new URLSearchParams(location.search).get("sensors") ?? c.manifest.overlays?.sensors;
     const source = live ? new LiveJsonSensorSource("live", new URL(live, new URL(manifestUrl, location.href)).href) : undefined;
-    const { roads } = await overlays.load(source);
+    const { roads, buildings } = await overlays.load(source);
     this.overlays = overlays;
     const roadsBox = $<HTMLInputElement>("layerRoads");
     roadsBox.disabled = roads === 0;
     $("roadsNote").textContent = roads ? `(${roads}, OSM)` : "(none: run pipeline overlays)";
+    $<HTMLInputElement>("layerBuildings").disabled = buildings === 0;
+    $("buildingsNote").textContent = buildings ? `(${buildings}, OSM)` : "(none: run pipeline overlays)";
     $("sensorsNote").textContent = overlays.sensorsSimulated ? "(SIMULATED)" : "(live)";
     $("sensorsNote").className = overlays.sensorsSimulated ? "muted sim" : "muted";
-    for (const [id, name] of [["layerRoads", "roads"], ["layerFlood", "flood"], ["layerSensors", "sensors"]] as const)
+    for (const [id, name] of [["layerBuildings", "buildings"], ["layerRoads", "roads"], ["layerFlood", "flood"], ["layerSensors", "sensors"]] as const)
       overlays.setVisible(name, $<HTMLInputElement>(id).checked && !$<HTMLInputElement>(id).disabled);
     overlays.setFloodDepth(Number($<HTMLInputElement>("floodDepth").value));
   }

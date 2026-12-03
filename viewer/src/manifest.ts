@@ -49,7 +49,7 @@ export interface CorridorManifest {
   transition: Partial<TransitionSettings>;
   metrics?: Record<string, number | string | boolean | null>;
   /** relative URLs of optional semantic layers */
-  overlays?: { roads?: string; sensors?: string };
+  overlays?: { roads?: string; buildings?: string; sensors?: string };
 }
 
 export interface CorridorIndexEntry {

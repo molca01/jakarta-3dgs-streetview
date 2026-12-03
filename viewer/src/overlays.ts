@@ -11,7 +11,7 @@
  * Everything goes through the corridor frame, so overlays follow the calibration gizmo.
  */
 import * as Cesium from "cesium";
-import { corridorFrame, ecefToGeodetic, geodeticToEcef, transformPoint } from "./enu";
+import { corridorFrame, ecefToGeodetic, geodeticToEcef, mul, transformPoint } from "./enu";
 import { DEFAULT_CALIBRATION, type Vec3 } from "./manifest";
 import type { Corridor } from "./corridor";
 import { bufferPath, type Trajectory } from "./trajectory";
@@ -48,6 +48,18 @@ const ROAD_COLORS: Record<string, string> = {
 };
 export function roadColor(highway = ""): string {
   return ROAD_COLORS[highway.replace(/_link$/, "")] ?? "#9fb3c8";
+}
+
+export interface BuildingFeature {
+  type: "Feature";
+  geometry: { type: "Polygon"; coordinates: [number, number][][] };
+  properties: { kind: "building"; name?: string | null; height_m: number; min_height_m: number; height_tagged: boolean };
+}
+
+/** Facade tint by height: low-rise warm grey, towers cool glassy blue-grey. */
+export function buildingColor(h: number): [number, number, number] {
+  const t = Math.max(0, Math.min(1, (h - 8) / 120));
+  return [0.86 - 0.3 * t, 0.84 - 0.22 * t, 0.8 - 0.08 * t];
 }
 
 /** lon/lat -> the corridor's *uncalibrated* local ENU (calibration is applied later by worldFromLocal). */
@@ -167,6 +179,9 @@ export class OverlayLayers {
   private readonly flood = new Cesium.CustomDataSource("flood");
   private readonly sensors = new Cesium.CustomDataSource("sensors");
   private roadFeatures: GeoFeature[] = [];
+  private buildingFeatures: BuildingFeature[] = [];
+  private buildingPrim?: Cesium.Primitive;
+  private buildingsOn = true;
   private floodDepth = 0.3;
   private sensorSource?: SensorSource;
   private sensorTimer?: number;
@@ -180,28 +195,42 @@ export class OverlayLayers {
     corridor.onFrameChange(this.onFrame);
   }
 
-  async load(sensorSource?: SensorSource): Promise<{ roads: number; roadsAvailable: boolean }> {
-    const rel = this.corridor.manifest.overlays?.roads;
-    if (rel) {
-      try {
-        const r = await fetch(new URL(rel, new URL(this.baseUrl, window.location.href)).href);
-        if (r.ok) this.roadFeatures = ((await r.json()) as { features: GeoFeature[] }).features;
-      } catch (e) {
-        console.warn("road overlay failed to load", e);
-      }
+  private async fetchFeatures<T>(rel: string | undefined, what: string): Promise<T[]> {
+    if (!rel) return [];
+    try {
+      const r = await fetch(new URL(rel, new URL(this.baseUrl, window.location.href)).href);
+      if (r.ok) return ((await r.json()) as { features: T[] }).features;
+    } catch (e) {
+      console.warn(`${what} overlay failed to load`, e);
     }
+    return [];
+  }
+
+  async load(sensorSource?: SensorSource): Promise<{ roads: number; buildings: number }> {
+    const o = this.corridor.manifest.overlays;
+    [this.roadFeatures, this.buildingFeatures] = await Promise.all([
+      this.fetchFeatures<GeoFeature>(o?.roads, "road"),
+      this.fetchFeatures<BuildingFeature>(o?.buildings, "building"),
+    ]);
     this.sensorSource = sensorSource ?? new SimulatedSensorSource(this.corridor.trajectory, this.corridor.id);
+    this.buildBuildings();
     this.rebuild();
-    return { roads: this.roadFeatures.length, roadsAvailable: this.roadFeatures.length > 0 };
+    return { roads: this.roadFeatures.length, buildings: this.buildingFeatures.length };
   }
 
   destroy(): void {
     this.corridor.offFrameChange(this.onFrame);
     window.clearInterval(this.sensorTimer);
     for (const ds of [this.roads, this.flood, this.sensors]) void this.viewer.dataSources.remove(ds, true);
+    if (this.buildingPrim) this.viewer.scene.primitives.remove(this.buildingPrim);
   }
 
-  setVisible(layer: "roads" | "flood" | "sensors", on: boolean): void {
+  setVisible(layer: "roads" | "flood" | "sensors" | "buildings", on: boolean): void {
+    if (layer === "buildings") {
+      this.buildingsOn = on;
+      if (this.buildingPrim) this.buildingPrim.show = on;
+      return;
+    }
     this[layer].show = on;
     if (layer === "sensors") {
       window.clearInterval(this.sensorTimer);
@@ -221,7 +250,59 @@ export class OverlayLayers {
     return this.sensorSource?.simulated ?? true;
   }
 
+  /**
+   * Extruded OSM footprints, one batched primitive. Geometry is built once in the
+   * uncalibrated corridor frame; calibration only updates modelMatrix (cheap while dragging the gizmo).
+   * Bases sit at road level minus 2 m: Jakarta is flat, and a sunk base never floats.
+   */
+  private buildBuildings(): void {
+    if (this.buildingPrim) this.viewer.scene.primitives.remove(this.buildingPrim);
+    this.buildingPrim = undefined;
+    if (!this.buildingFeatures.length) return;
+    const a = this.corridor.manifest.anchor_wgs84;
+    const base = corridorFrame(a, DEFAULT_CALIBRATION).worldFromLocal;
+    const zRoad = Math.min(...this.corridor.trajectory.points.map((p) => p.pos[2])) - 2;
+    const instances: Cesium.GeometryInstance[] = [];
+    for (const f of this.buildingFeatures) {
+      const ring = f.geometry.coordinates[0];
+      if (!ring || ring.length < 4) continue;
+      const pos = ring.slice(0, -1).map(([lon, lat]) => {
+        const q = lonLatToLocal(a, lon, lat);
+        const w = transformPoint(base, [q[0], q[1], zRoad]);
+        return new Cesium.Cartesian3(w[0], w[1], w[2]);
+      });
+      const h0 = Cesium.Cartographic.fromCartesian(pos[0]).height;
+      const p = f.properties;
+      const c = buildingColor(p.height_m);
+      instances.push(new Cesium.GeometryInstance({
+        geometry: new Cesium.PolygonGeometry({
+          polygonHierarchy: new Cesium.PolygonHierarchy(pos),
+          height: h0 + (p.min_height_m > 0 ? p.min_height_m + 2 : 0),
+          extrudedHeight: h0 + p.height_m + 2,
+          vertexFormat: Cesium.PerInstanceColorAppearance.VERTEX_FORMAT,
+        }),
+        attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(new Cesium.Color(c[0], c[1], c[2], 1)) },
+      }));
+    }
+    this.buildingPrim = this.viewer.scene.primitives.add(new Cesium.Primitive({
+      geometryInstances: instances,
+      appearance: new Cesium.PerInstanceColorAppearance({ translucent: false, closed: true }),
+      shadows: Cesium.ShadowMode.DISABLED,
+      asynchronous: true,
+    }));
+    this.buildingPrim!.show = this.buildingsOn;
+    this.placeBuildings();
+  }
+
+  private placeBuildings(): void {
+    if (!this.buildingPrim) return;
+    const a = this.corridor.manifest.anchor_wgs84;
+    const delta = mul(this.corridor.frame.worldFromLocal, corridorFrame(a, DEFAULT_CALIBRATION).localFromWorld);
+    this.buildingPrim.modelMatrix = Cesium.Matrix4.fromArray(delta);
+  }
+
   private rebuild(): void {
+    this.placeBuildings();
     this.buildRoads();
     this.buildFlood();
     void this.refreshSensors();

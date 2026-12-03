@@ -110,17 +110,22 @@ def export_manifest(cfg: dict, wd: WorkDirs) -> dict:
         },
     }
     old = out / "corridor_manifest.json"
-    if old.exists() and (out / "overlays" / "roads.geojson").exists():
-        manifest["overlays"] = read_json(old).get("overlays", {})
+    if old.exists():  # keep overlays already fetched, as long as their files are still there
+        kept = {k: v for k, v in read_json(old).get("overlays", {}).items() if (out / v).exists()}
+        if kept:
+            manifest["overlays"] = kept
     jsonschema.validate(manifest, load_schema("corridor_manifest.schema.json"))
     write_json(out / "corridor_manifest.json", manifest)
-    if ex.get("road_overlay", True) and "roads" not in manifest.get("overlays", {}):
+    from . import overlays as ov
+    for key, flag, write in (("roads", "road_overlay", ov.write_road_overlay),
+                             ("buildings", "building_overlay", ov.write_building_overlay)):
+        if not ex.get(flag, True) or key in manifest.get("overlays", {}):
+            continue
         try:
-            from .overlays import write_road_overlay
-            write_road_overlay(out)
+            write(out)
             manifest = read_json(out / "corridor_manifest.json")
         except OSError as e:  # network is optional; `pipeline.cli overlays` can retry later
-            log(STAGE, f"warning: road overlay skipped ({e})")
+            log(STAGE, f"warning: {key} overlay skipped ({e})")
 
     index_path = out.parent / "corridors_index.json"
     update_index(index_path, {"id": cfg["corridor_id"], "display_name": manifest["display_name"],
