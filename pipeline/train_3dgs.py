@@ -70,10 +70,31 @@ def train_chunk(cfg: dict, data: Path, out_ply: Path) -> dict:
         return train(data, out_ply, cfg["training"], int(cfg["training"].get("holdout_every", 10)))
     if backend == "brush":
         return _train_brush(cfg, data, out_ply)
+    if backend == "import":
+        return _import_trained(cfg, out_ply)
     raise NotImplementedError(f"training backend {backend!r} is not wired up; use gsplat or brush")
 
 
-def train_3dgs(cfg: dict, wd: WorkDirs) -> list[dict]:
+def _import_trained(cfg: dict, out_ply: Path) -> dict:
+    from .config import resolve_path
+    chunk_id = out_ply.parent.name
+    src_dir = resolve_path(cfg["training"]["import_dir"].format(corridor_id=cfg["corridor_id"]))
+    src = src_dir / f"{chunk_id}.ply"
+    if not src.exists():
+        raise RuntimeError(f"backend 'import': {src} not found. Train {out_ply.parent / 'data'} elsewhere "
+                           f"(python colab/build_job.py --chunk ...) and save its point_cloud.ply there")
+    shutil.copy2(src, out_ply)
+    res_json = src_dir / f"{chunk_id}.json"
+    extra = read_json(res_json) if res_json.exists() else {}
+    return {"splat_count": len(read_ply(out_ply)), "val_psnr_db": extra.get("val_psnr_db"), "trained_by": "import"}
+
+
+def prepare_chunks(cfg: dict, wd: WorkDirs) -> list[Path]:
+    """Build the per-chunk datasets only (for training elsewhere, e.g. Colab)."""
+    return train_3dgs(cfg, wd, prepare_only=True)
+
+
+def train_3dgs(cfg: dict, wd: WorkDirs, prepare_only: bool = False) -> list:
     t = cfg["training"]
     model = read_model_txt(wd.colmap / "aligned")
     traj = read_json(wd.colmap / "trajectory_enu.json")
@@ -83,17 +104,23 @@ def train_3dgs(cfg: dict, wd: WorkDirs) -> list[dict]:
 
     ims = sorted(model.images.values(), key=lambda x: x.name)
     centers = np.array([im.center for im in ims])
-    reset_dir(wd.train)
-    results = []
+    if not prepare_only:
+        reset_dir(wd.train)
+    results, prepared = [], []
     for ch in chunks:
         cams, pts = select_for_chunk(ch, index, centers, model.points_xyz)
         cdir = wd.train / ch.chunk_id
         n_imgs = build_chunk_dataset(model, cams, pts, wd, cdir / "data")
         log(STAGE, f"{ch.chunk_id}: s=[{ch.s0:.0f},{ch.s1:.0f}] m, {n_imgs} images, {int(pts.sum())} points")
+        if prepare_only:
+            prepared.append(cdir / "data")
+            continue
         res = train_chunk(cfg, cdir / "data", cdir / "point_cloud.ply")
         splats = read_ply(cdir / "point_cloud.ply")
         core = splats.subset(core_mask(ch, index, splats.means))
         write_ply(core, cdir / "core.ply")
         results.append({**asdict(ch), **res, "images": n_imgs, "core_splat_count": len(core)})
+    if prepare_only:
+        return prepared
     write_json(wd.train / "chunks.json", {"length_m": index.length, "chunks": results})
     return results

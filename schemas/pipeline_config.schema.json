@@ -283,9 +283,11 @@
           "enum": [
             "gsplat",
             "splatfacto",
-            "brush"
+            "brush",
+            "import"
           ],
-          "default": "gsplat"
+          "default": "gsplat",
+          "description": "gsplat/brush train here; 'import' takes <chunk_id>.ply files trained elsewhere (Colab) from import_dir"
         },
         "chunk_length_m": {
           "type": "number",
@@ -324,6 +326,11 @@
             "type": "string"
           },
           "default": []
+        },
+        "import_dir": {
+          "type": "string",
+          "default": "work/colab/results/{corridor_id}",
+          "description": "for backend 'import': folder with <chunk_id>.ply"
         }
       }
     },
@@ -364,6 +371,11 @@
           "default": 1.5,
           "minimum": 0,
           "description": "Camera height above the road; subtracted so trajectory_enu runs along the road surface"
+        },
+        "road_overlay": {
+          "type": "boolean",
+          "default": true,
+          "description": "fetch OSM roads/signals/crossings (Overpass) into overlays/roads.geojson; needs network"
         }
       }
     }

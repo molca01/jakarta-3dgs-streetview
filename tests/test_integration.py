@@ -24,7 +24,7 @@ def _cfg(tmp_path, anchors_file):
         "extraction": {}, "masking": {}, "sfm": {"matcher": "sequential"},
         "training": {"backend": "gsplat", "chunk_length_m": 150, "chunk_overlap_m": 25},
         "export": {"output_dir": str(tmp_path / "out" / "synthetic_test"), "format": "3dtiles_spz",
-                   "camera_height_m": 1.5},
+                   "camera_height_m": 1.5, "road_overlay": False},
     })
 
 
@@ -116,3 +116,33 @@ def test_georeference_train_export(tmp_path, monkeypatch):
     ts = read_json(out / "synthetic_test" / man["chunks"][0]["tileset_url"])
     assert ts["extensions"]["3DTILES_content_gltf"]["extensionsRequired"] == [
         "KHR_gaussian_splatting", "KHR_gaussian_splatting_compression_spz_2"]
+
+
+def test_import_backend_uses_externally_trained_chunks(tmp_path):
+    """colab-prep builds chunk datasets; backend 'import' then picks up <chunk_id>.ply from import_dir."""
+    wd, anchors, _ = _build_world(tmp_path)
+    cfg = _cfg(tmp_path, anchors)
+    georeference(cfg, wd)
+    wd.images.mkdir(parents=True, exist_ok=True)
+    for im in read_json(wd.images_meta)["images"]:
+        (wd.images / im["name"]).write_bytes(b"jpg")
+    prepared = train_mod.prepare_chunks(cfg, wd)
+    assert [p.parent.name for p in prepared] == ["chunk_000", "chunk_001", "chunk_002"]
+    assert not (wd.train / "chunks.json").exists()
+
+    imp = tmp_path / "colab_results"
+    imp.mkdir()
+    from pipeline.colmap_io import read_model_txt
+    for data in prepared:
+        pts = read_model_txt(data / "sparse" / "0").points_xyz.astype(np.float32)
+        k = len(pts)
+        write_ply(Splats(pts, np.full((k, 3), -2.0, np.float32), np.tile([1, 0, 0, 0], (k, 1)).astype(np.float32),
+                         np.full(k, 2.0, np.float32), np.zeros((k, 3), np.float32), np.zeros((k, 15, 3), np.float32)),
+                  imp / f"{data.parent.name}.ply")
+    (imp / "chunk_001.json").write_text('{"val_psnr_db": 24.5}')
+    cfg["training"]["backend"] = "import"
+    cfg["training"]["import_dir"] = str(imp)
+    chunks = train_mod.train_3dgs(cfg, wd)
+    assert [c["trained_by"] for c in chunks] == ["import"] * 3
+    assert chunks[1]["val_psnr_db"] == 24.5
+    assert 2900 <= sum(c["core_splat_count"] for c in chunks) <= 3000

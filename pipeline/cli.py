@@ -105,6 +105,9 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--out", type=Path, default=None)
     o = sub.add_parser("overlays", help="fetch OSM road/signal overlay for an exported corridor")
     o.add_argument("--corridor-dir", type=Path, required=True)
+    c = sub.add_parser("colab-prep", help="build chunk datasets + one Colab gsplat job per chunk")
+    c.add_argument("--config", type=Path, required=True)
+    c.add_argument("--data-url", default="", help="URL of the chunk zip instead of embedding it (one chunk only)")
     b = sub.add_parser("benchmark", help="write reports/ab_benchmark.md")
     b.add_argument("--configs", type=Path, nargs="+", required=True)
     b.add_argument("--out", type=Path, default=Path("reports/ab_benchmark.md"))
@@ -122,6 +125,21 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "overlays":
         from .overlays import write_road_overlay
         write_road_overlay(args.corridor_dir)
+    elif args.cmd == "colab-prep":
+        import importlib.util
+        from .config import REPO_ROOT
+        from .train_3dgs import prepare_chunks
+        cfg = load_config(args.config)
+        spec = importlib.util.spec_from_file_location("build_job", REPO_ROOT / "colab" / "build_job.py")
+        bj = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bj)
+        t = cfg["training"]
+        for data in prepare_chunks(cfg, work_dirs(cfg)):
+            out = REPO_ROOT / "work" / "colab" / f"gsplat_{cfg['corridor_id']}_{data.parent.name}.py"
+            bj.build("dataset", out, int(t["iterations"]), int(t["max_gaussians_per_chunk"]), data, args.data_url)
+        print(f"Run each job on Colab, save outputs/point_cloud.ply as "
+              f"{t['import_dir'].format(corridor_id=cfg['corridor_id'])}/<chunk_id>.ply (and result.json as "
+              f"<chunk_id>.json), set training.backend: import, then: pipeline.cli run --config {args.config} --from train_3dgs")
     elif args.cmd == "benchmark":
         from .benchmark import write_report
         write_report(args.configs, args.out)

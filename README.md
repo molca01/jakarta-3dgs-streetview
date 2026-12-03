@@ -41,6 +41,8 @@ python -m pipeline.cli run --config config/test_regular.yaml --from georeference
 python -m pipeline.cli status --config config/test_regular.yaml
 python -m pipeline.cli demo                                           # synthetic corridor for the viewer
 python -m pipeline.cli benchmark --configs config/test_regular.yaml config/test_360.yaml
+python -m pipeline.cli overlays --corridor-dir viewer/public/corridors/<id>   # OSM roads/signals (export does this too)
+python -m pipeline.cli colab-prep --config config/test_regular.yaml   # gsplat jobs for Colab, see colab/README.md
 cd viewer && npm run dev
 ```
 
@@ -49,6 +51,12 @@ Stages: `extract_frames → slice_360 → generate_masks → run_colmap → geor
 ### GPS for the test videos
 
 Both test videos are YouTube downloads with **no GPS**. Open `data/anchors/*.json`, then for at least 2 moments in the clip (start, end, and any turns) write down the video time `t_sec` and the matching `lat`/`lon` from a pin in Google Maps. Then run `--from georeference`; SfM doesn't need to be re-run. Hints for each clip are in the files.
+
+`data/anchors/jakarta_regular.json` currently holds **provisional** anchors derived from OSM landmarks (`"provisional": true`). They show up as `gps_source: manual_anchors_provisional` in stats and the manifest. Its scale is only good to about ±30%: replace the anchors with real pins, or fix scale with the calibration gizmo.
+
+### Training backends
+
+`training.backend`: `brush` (local, any GPU via wgpu; Brush v0.3 `brush_app.exe`, set `BRUSH_BIN`), `gsplat` (needs a CUDA toolchain, so on this PC it runs on Colab: see [colab/README.md](colab/README.md)), or `import` (picks up chunk PLYs trained elsewhere).
 
 ## Viewer controls
 
@@ -61,13 +69,15 @@ Both test videos are YouTube downloads with **no GPS**. Open `data/anchors/*.jso
 | C | Calibration gizmo (E/N/U, heading/pitch/roll, scale, clip margin, snap to ground, copy JSON) |
 | Esc | Back to the 3D map |
 
+**Layers panel** (right): *Roads & signals* draws OSM roads as lane-width bands (lanes × 3.3 m, or the tagged width), with signals as red dots and crossings as white dots. *Flood scenario* is a uniform water depth over the corridor with a 0–2 m slider. It is a what-if visual, not a hydraulic model. *Sensors* are **simulated** placeholders by default and labelled so. Point the viewer at a live feed with `?sensors=<url>` or `manifest.overlays.sensors` (JSON `[{id, kind, label, value, unit, lon, lat, updated}]`).
+
 The calibration is saved in localStorage. Use *Copy Calibrated JSON* and paste it into `corridor_manifest.json` to make it permanent; re-exports keep it.
 
 ## Key design decisions
 
 - **ENU everywhere.** Splats are trained and stored in local East-North-Up meters around the corridor anchor, which avoids float32 jitter. The 3D Tiles `root.transform` holds the ENU→ECEF matrix, and the viewer layers calibration on top through `tileset.modelMatrix`.
 - **Cesium splat tiles.** Each chunk is written as `tileset.json` + `content.glb` with `KHR_gaussian_splatting` + `KHR_gaussian_splatting_compression_spz_2`, the format CesiumJS 1.148 loads. The glTF node matrix cancels Cesium's Y-up→Z-up correction, so geometry and SH stay in ENU.
-- **Gravity-constrained georeferencing.** A straight road makes a plain 7-DOF GPS alignment degenerate: roll about the road axis is free. The pipeline levels the model using the camera up vectors, then fits yaw, scale and translation with RANSAC.
+- **Gravity-constrained georeferencing.** A straight road makes a plain 7-DOF GPS alignment degenerate: roll about the road axis is free. The pipeline levels the model using the camera up vectors, then fits yaw, scale and translation with RANSAC. Camera up vectors are first levelled along the travel direction, because helmet/dash cameras are pitched (Track A by about 11°), and on a straight road a pitch error can't be seen by the GPS fit.
 - **360 rig.** Equirect frames are sliced into 8 × 90° pinhole views (shared PINHOLE intrinsics) and matched with an explicit pair list (`rig_pairs.txt`). The car roof is masked by elevation (`ego_below_elevation_deg`).
 
 ## Tests
