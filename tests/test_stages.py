@@ -213,3 +213,31 @@ def test_elevation_profile_by_yaw():
     t = elevation_threshold(np.array([0.0, 45.0, 90.0, 270.0, -45.0, 359.0]), prof)
     np.testing.assert_allclose(t, [-10, -20, -30, -20, -15, -10 - 10 * 1 / 90], atol=1e-9)
     assert elevation_threshold(np.array([12.0]), -7)[0] == -7
+
+
+def test_ground_seed_grid_and_colours(tmp_path):
+    import cv2
+    from pipeline.colmap_io import Image, Model, rotmat2qvec
+    from pipeline.ground_seed import color_points, road_grid
+
+    centers = np.column_stack([np.zeros(21), np.arange(21.0), np.full(21, 1.5)])  # driving north at 1.5 m
+    grid = road_grid(centers, 1.5, half_width=2.0, spacing=0.5)
+    assert np.allclose(grid[:, 2], 0.0) and grid[:, 0].min() == pytest.approx(-2.0) and grid[:, 0].max() == pytest.approx(2.0)
+
+    # level camera at the origin looking north (+y), image = uniform red; left half masked out
+    R = np.array([[1.0, 0, 0], [0, 0, -1], [0, 1, 0]])  # world->cam: x east, y down, z north
+    cams = []
+    for k, cy in enumerate([0.0, -1.0]):
+        c = np.array([0, cy, 1.5])
+        cams.append(Image(k + 1, rotmat2qvec(R), -R @ c, 1, f"f{k}.jpg"))
+        img = np.zeros((240, 320, 3), np.uint8)
+        img[:] = (0, 0, 200)  # BGR red
+        cv2.imwrite(str(tmp_path / f"f{k}.jpg"), img)
+        mask = np.full((240, 320), 255, np.uint8)
+        mask[:, :160] = 0
+        cv2.imwrite(str(tmp_path / f"f{k}.jpg.png"), mask)
+    m = Model("1 PINHOLE 320 240 200 200 160 120\n", {c.id: c for c in cams})
+    pts = np.array([[1.0, 8.0, 0.0], [-1.0, 8.0, 0.0], [0.5, 100.0, 0.0]])  # right (visible), left (masked), too far
+    ok, rgb = color_points(m, tmp_path, tmp_path, pts)
+    assert ok.tolist() == [True, False, False]
+    assert abs(int(rgb[0, 0]) - 200) <= 3 and rgb[0, 1] < 5  # JPEG red, RGB order

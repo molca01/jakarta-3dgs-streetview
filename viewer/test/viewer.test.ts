@@ -163,3 +163,62 @@ describe("overlays", async () => {
     expect(mulberry32(1)()).not.toBe(mulberry32(2)());
   });
 });
+
+describe("car physics", async () => {
+  const { newCar, stepCar, carLocalMatrix } = await import("../src/car");
+  const straight = () => new Trajectory(Array.from({ length: 201 }, (_, i) => ({ s_m: i, pos: [0, i, 0] as Vec3, forward: [0, 1, 0] as Vec3 })));
+  const none = { throttle: false, reverse: false, left: false, right: false, handbrake: false };
+  const run = (st: any, inp: any, secs: number, traj: Trajectory, lim = 8) => {
+    for (let t = 0; t < secs; t += 1 / 60) stepCar(st, inp, 1 / 60, traj, lim);
+    return st;
+  };
+
+  it("accelerates north along the path and coasts down", () => {
+    const traj = straight();
+    const st = run(newCar(traj, 10), { ...none, throttle: true }, 3, traj);
+    expect(st.speed).toBeGreaterThan(10);
+    expect(st.pos[1]).toBeGreaterThan(20);
+    expect(Math.abs(st.pos[0])).toBeLessThan(0.01);
+    const v = st.speed;
+    run(st, none, 1, traj);
+    expect(st.speed).toBeLessThan(v);
+  });
+
+  it("steering left turns counter-clockwise (compass heading decreases)", () => {
+    const traj = straight();
+    const st = run(newCar(traj, 10), { ...none, throttle: true, left: true }, 1.5, traj);
+    expect(st.heading).toBeGreaterThan(180); // wrapped below 0 -> west of north
+    expect(st.pos[0]).toBeLessThan(0);
+  });
+
+  it("scrapes along the strip edge and stops at the end of the path", () => {
+    const traj = straight();
+    const st = run(newCar(traj, 10), { ...none, throttle: true, right: true }, 4, traj, 6);
+    expect(Math.abs(st.pos[0])).toBeLessThanOrEqual(6.001);
+    const end = newCar(traj, 195);
+    run(end, { ...none, throttle: true }, 5, traj);
+    expect(end.pos[1]).toBeLessThanOrEqual(200.01);
+    expect(end.speed).toBe(0);
+  });
+
+  it("model matrix points +X along the heading", () => {
+    const m = carLocalMatrix({ pos: [1, 2, 3], heading: 90, speed: 0, steer: 0, scraping: false });
+    close([m[0], m[1]], [1, 0], 1e-9); // heading 90 = east
+    close([m[12], m[13], m[14]], [1, 2, 3]);
+  });
+});
+
+describe("car wall contact", async () => {
+  const { newCar, stepCar } = await import("../src/car");
+  it("slides along the strip edge instead of sticking", () => {
+    const traj = new Trajectory(Array.from({ length: 301 }, (_, i) => ({ s_m: i, pos: [0, i, 0] as Vec3, forward: [0, 1, 0] as Vec3 })));
+    const st = newCar(traj, 10);
+    const inp = { throttle: true, reverse: false, left: false, right: false, handbrake: false };
+    for (let t = 0; t < 3; t += 1 / 60) stepCar(st, inp, 1 / 60, traj, 6);
+    st.heading = 60; // aim hard at the right-hand wall
+    for (let t = 0; t < 3; t += 1 / 60) stepCar(st, inp, 1 / 60, traj, 6);
+    expect(st.pos[0]).toBeLessThanOrEqual(6.001);
+    expect(st.speed).toBeGreaterThan(8);           // kept most of its speed
+    expect(Math.min(st.heading, 360 - st.heading)).toBeLessThan(10); // nose realigned with the road
+  });
+});

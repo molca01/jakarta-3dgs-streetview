@@ -12,6 +12,7 @@ import {
   type TransitionSettings, type Vec3,
 } from "./manifest";
 import { Trajectory, bufferPath } from "./trajectory";
+import { surfaceZ } from "./overlays";
 
 const OPACITY_SHADER = `
 void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
@@ -34,6 +35,7 @@ export class Corridor {
   clipMarginM: number | null = null; // null = use the pipeline's polygon
   private chunks: MountedChunk[] = [];
   private ribbon?: Cesium.Entity;
+  private underlay?: Cesium.Entity;
   private clipEnabled = false;
   private opacity = 0;
   private frameListeners = new Set<() => void>();
@@ -77,6 +79,7 @@ export class Corridor {
     for (const c of this.chunks) this.viewer.scene.primitives.remove(c.tileset);
     this.chunks = [];
     if (this.ribbon) this.viewer.entities.remove(this.ribbon);
+    if (this.underlay) this.viewer.entities.remove(this.underlay);
     if (this.googleTiles) this.googleTiles.clippingPolygons = new Cesium.ClippingPolygonCollection();
   }
 
@@ -166,8 +169,8 @@ export class Corridor {
     return id === this.ribbon;
   }
 
-  /** Clipping ring in world space: the pipeline's polygon re-projected through calibration, or re-buffered. */
-  clippingRingWorld(): Cesium.Cartesian3[] {
+  /** Clipping ring in the corridor's local frame (uncalibrated ENU, z = 0). */
+  private clippingRingLocal(): Vec3[] {
     const a = this.manifest.anchor_wgs84;
     let localRing: Vec3[];
     if (this.clipMarginM === null && this.manifest.clipping_polygon_wgs84.length >= 4) {
@@ -179,14 +182,46 @@ export class Corridor {
     } else {
       localRing = bufferPath(this.trajectory, this.clipMarginM ?? 18).map(([e, n]) => [e, n, 0] as Vec3);
     }
-    return localRing.map((p) => {
+    return localRing;
+  }
+
+  /** Clipping ring in world space: the pipeline's polygon re-projected through calibration, or re-buffered. */
+  clippingRingWorld(): Cesium.Cartesian3[] {
+    return this.clippingRingLocal().map((p) => {
       const w = transformPoint(this.frame.worldFromLocal, p);
       const [lat, lon] = ecefToGeodetic(w);
       return Cesium.Cartesian3.fromDegrees(lon, lat, 0);
     });
   }
 
+  /**
+   * Opaque asphalt under the splats, filling exactly the hole cut in the Google mesh, so
+   * wherever the splats are thin you see road instead of empty space.
+   */
+  private updateUnderlay(): void {
+    if (!this.googleTiles) return;
+    const ring = this.clippingRingLocal().map(([e, n]) => [e, n, surfaceZ(this.trajectory, [e, n, 0]) - 0.04] as Vec3);
+    ring.pop();
+    const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
+    const repeat = new Cesium.Cartesian2((Math.max(...xs) - Math.min(...xs)) / 3, (Math.max(...ys) - Math.min(...ys)) / 3);
+    const hierarchy = new Cesium.PolygonHierarchy(ring.map((p) => this.toWorld(p)));
+    if (!this.underlay) {
+      this.underlay = this.viewer.entities.add({
+        id: `underlay:${this.id}`,
+        show: this.clipEnabled,
+        polygon: {
+          hierarchy, perPositionHeight: true,
+          material: new Cesium.ImageMaterialProperty({ image: asphaltTexture(), repeat }),
+        },
+      });
+    } else if (this.underlay.polygon) {
+      this.underlay.polygon.hierarchy = new Cesium.ConstantProperty(hierarchy);
+      this.underlay.polygon.material = new Cesium.ImageMaterialProperty({ image: asphaltTexture(), repeat });
+    }
+  }
+
   private updateClipping(): void {
+    this.updateUnderlay();
     if (!this.googleTiles) return;
     const ring = this.clippingRingWorld();
     ring.pop(); // ClippingPolygon rings are implicitly closed
@@ -203,6 +238,7 @@ export class Corridor {
 
   setClipEnabled(on: boolean): void {
     this.clipEnabled = on;
+    if (this.underlay) this.underlay.show = on;
     if (this.googleTiles?.clippingPolygons) this.googleTiles.clippingPolygons.enabled = on;
   }
 
@@ -241,4 +277,24 @@ export class Corridor {
   boundingSphere(): Cesium.BoundingSphere {
     return Cesium.BoundingSphere.fromPoints(this.trajectory.points.map((p) => this.toWorld(p.pos)));
   }
+}
+
+let asphaltCanvas: HTMLCanvasElement | undefined;
+
+/** Seamless grey asphalt grain (3 m tile), generated once. */
+function asphaltTexture(): HTMLCanvasElement {
+  if (asphaltCanvas) return asphaltCanvas;
+  const n = 128;
+  const c = document.createElement("canvas");
+  c.width = c.height = n;
+  const ctx = c.getContext("2d")!;
+  const img = ctx.createImageData(n, n);
+  let seed = 12345;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+  for (let i = 0; i < n * n; i++) {
+    const v = 72 + rnd() * 26 + (rnd() < 0.02 ? 30 : 0);
+    img.data.set([v, v + 2, v + 6, 255], i * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+  return (asphaltCanvas = c);
 }

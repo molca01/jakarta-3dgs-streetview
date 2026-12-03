@@ -79,6 +79,7 @@ class App {
     $("enterStreet").addEventListener("click", () => this.flyIn(0));
     $("exitStreet").addEventListener("click", () => this.exitStreet());
     $("freeRoam").addEventListener("click", () => this.toggleFreeRoam());
+    $("driveCar").addEventListener("click", () => this.toggleDrive());
     $("calib").addEventListener("click", () => this.gizmo?.toggle());
     $("copyMetrics").addEventListener("click", () => void this.copyMetrics());
     $<HTMLSelectElement>("corridorSelect").addEventListener("change", (e) =>
@@ -107,6 +108,7 @@ class App {
       if (k === "c") this.gizmo?.toggle();
       else if (k === "escape") this.exitStreet();
       else if (k === "g") this.toggleFreeRoam();
+      else if (k === "v") this.toggleDrive();
     });
     const handler = new Cesium.ScreenSpaceEventHandler(this.viewer.scene.canvas);
     handler.setInputAction((ev: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
@@ -306,6 +308,13 @@ class App {
     }
   }
 
+  private toggleDrive(): void {
+    if (!this.nav.active) return;
+    const drive = this.nav.mode !== "drive";
+    this.nav.setMode(drive ? "drive" : "rail");
+    this.controller.setFreeRoam(drive); // keep the controller from treating chase-cam height as an exit
+  }
+
   private toggleFreeRoam(): void {
     if (!this.nav.active) return;
     const free = this.nav.mode !== "free";
@@ -358,6 +367,8 @@ class App {
     $<HTMLButtonElement>("exitStreet").disabled = !street;
     $<HTMLButtonElement>("freeRoam").disabled = !street;
     $("freeRoam").classList.toggle("on", street && this.nav.mode === "free");
+    $<HTMLButtonElement>("driveCar").disabled = !street;
+    $("driveCar").classList.toggle("on", street && this.nav.mode === "drive");
     $("scrubberPanel").classList.toggle("hidden", !street || this.nav.mode !== "rail");
     if (street && this.nav.mode === "rail") $<HTMLInputElement>("scrubber").value = String(this.nav.s);
 
@@ -374,7 +385,10 @@ class App {
       splats: c.loadedSplats(),
       clip: c.clipping,
       opacity: c.splatOpacity,
-      warning: this.nav.offAxisWarning ? "Regular capture: little data behind the camera" : undefined,
+      warning: this.nav.mode === "drive" && this.nav.car.state?.scraping
+        ? "Edge of the reconstructed strip"
+        : this.nav.offAxisWarning ? "Regular capture: little data behind the camera" : undefined,
+      speedKmh: this.nav.active && this.nav.mode === "drive" ? this.nav.car.speedKmh : undefined,
     });
   }
 }

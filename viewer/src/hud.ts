@@ -13,6 +13,7 @@ export interface HudData {
   clip: boolean;
   opacity: number;
   warning?: string;
+  speedKmh?: number;
 }
 
 export class FpsMeter {
@@ -68,6 +69,7 @@ export class Hud {
       row("Loaded splats", d.splats.toLocaleString()),
       row("Splat opacity", d.opacity.toFixed(2)),
       row("Tiles clip", d.clip ? "on" : "off"),
+      d.speedKmh !== undefined ? row("Speed", `${d.speedKmh.toFixed(0)} km/h`) : "",
       d.warning ? `<div class="warn">${d.warning}</div>` : "",
     ].join("");
   }

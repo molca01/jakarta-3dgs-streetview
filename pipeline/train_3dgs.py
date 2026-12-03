@@ -99,6 +99,11 @@ def train_3dgs(cfg: dict, wd: WorkDirs, prepare_only: bool = False) -> list:
     model = read_model_txt(wd.colmap / "aligned")
     traj = read_json(wd.colmap / "trajectory_enu.json")
     index = TrajectoryIndex(np.array([p["pos"] for p in traj]))
+    gs = {"enabled": True, "spacing_m": 0.25, "half_width_m": 8.0, "max_view_dist_m": 30.0, **t.get("ground_seed", {})}
+    if gs["enabled"]:
+        from .ground_seed import seed_model
+        seed_model(model, np.array([p["pos"] for p in traj]), wd.images, wd.masks, gs,
+                   float(cfg["export"]["camera_height_m"]))
     chunks = plan_chunks(index.length, float(t["chunk_length_m"]), float(t["chunk_overlap_m"]))
     log(STAGE, f"corridor {index.length:.0f} m -> {len(chunks)} chunk(s)")
 

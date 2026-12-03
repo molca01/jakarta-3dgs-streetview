@@ -66,10 +66,13 @@ Both test videos are YouTube downloads with **no GPS**. Open `data/anchors/*.jso
 | W/S, ↑/↓, scrubber | Rail drive (Shift = fast) |
 | Drag, ←/→ | 360° look-around |
 | G | Free roam (WASD + R/F, clamped ±8 m, 1–8 m height) |
+| V | Drive a car with a chase camera (W/S throttle and brake/reverse, A/D steer, Space handbrake, drag to swing the camera). The car stays on the reconstructed strip and slides along its edges. |
 | C | Calibration gizmo (E/N/U, heading/pitch/roll, scale, clip margin, snap to ground, copy JSON) |
 | Esc | Back to the 3D map |
 
 **Layers panel** (right): *Roads & signals* draws OSM roads as lane-width bands (lanes × 3.3 m, or the tagged width), with signals as red dots and crossings as white dots. *Flood scenario* is a uniform water depth over the corridor with a 0–2 m slider. It is a what-if visual, not a hydraulic model. *Sensors* are **simulated** placeholders by default and labelled so. Point the viewer at a live feed with `?sensors=<url>` or `manifest.overlays.sensors` (JSON `[{id, kind, label, value, unit, lon, lat, updated}]`).
+
+In street view, the hole cut in the Google mesh is filled with an asphalt surface at road level, so thin splats show road instead of empty space.
 
 The calibration is saved in localStorage. Use *Copy Calibrated JSON* and paste it into `corridor_manifest.json` to make it permanent; re-exports keep it.
 

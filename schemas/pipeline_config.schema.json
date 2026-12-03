@@ -331,6 +331,34 @@
           "type": "string",
           "default": "work/colab/results/{corridor_id}",
           "description": "for backend 'import': folder with <chunk_id>.ply"
+        },
+        "ground_seed": {
+          "type": "object",
+          "description": "road-level seed points coloured from the frames (fills the textureless road under the camera)",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "spacing_m": {
+              "type": "number",
+              "default": 0.25
+            },
+            "half_width_m": {
+              "type": "number",
+              "default": 8.0
+            },
+            "max_view_dist_m": {
+              "type": "number",
+              "default": 30.0
+            }
+          },
+          "default": {
+            "enabled": true,
+            "spacing_m": 0.25,
+            "half_width_m": 8.0,
+            "max_view_dist_m": 30.0
+          }
         }
       }
     },
