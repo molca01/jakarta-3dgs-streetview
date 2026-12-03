@@ -149,7 +149,9 @@ def train(data: Path, out_ply: Path, tcfg: dict, holdout_every: int = 10, seed: 
     def load(i: int):
         v = views[i]
         img = cv2.imread(str(data / "images" / v.name), cv2.IMREAD_COLOR)
-        mpath = data / "masks" / f"{v.name}.png"
+        mpath = data / "masks" / f"{Path(v.name).stem}.png"
+        if not mpath.exists():
+            mpath = data / "masks" / f"{v.name}.png"
         mask = cv2.imread(str(mpath), cv2.IMREAD_GRAYSCALE) if mpath.exists() else np.full(img.shape[:2], 255, np.uint8)
         if v.undistort is not None:
             img = cv2.remap(img, *v.undistort, cv2.INTER_LINEAR)

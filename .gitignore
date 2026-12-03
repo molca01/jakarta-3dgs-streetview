@@ -30,3 +30,6 @@ viewer/.env.local
 Thumbs.db
 .vscode/
 .idea/
+
+# Brush (burn/wgpu) autotune cache, created in the working directory
+target/

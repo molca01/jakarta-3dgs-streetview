@@ -1,7 +1,9 @@
 {
-  "_help": "Track A has no GPS. Scrub the clip (video seconds 240-265), find >=2 recognisable spots (240s: Jenderal Sudirman statue; ~250s: Dukuh Atas 1 MRT station on the right), drop a pin in Google Maps and copy lat/lon. t_sec is the video timestamp in seconds. Add more anchors at turns. alt_m is optional (the viewer's 'Snap to ground' fixes height).",
+  "_help": "Track A has no GPS. Scrub the clip (video seconds 240-265), find >=2 recognisable spots, drop a pin in Google Maps and copy lat/lon. t_sec is the video timestamp in seconds. Add more anchors at turns. alt_m is optional (the viewer's 'Snap to ground' fixes height).",
+  "_provisional": "PROVISIONAL, not surveyed. The rider heads south on Jl. Jenderal Sudirman (Indofood Tower is ahead-left). Anchor 1: the OSM memorial 'Sudirman' (node at -6.2043473, 106.8224219) is abeam at about 242.5 s; it is shifted 8 m east onto the southbound carriageway. Anchor 2: 158 m further along Sudirman at bearing 183 deg, assuming ~7 m/s from footbridge parallax. Speed, and therefore corridor scale, is uncertain by about +-30%. Replace both with Google Maps pins when available.",
+  "provisional": true,
   "anchors": [
-    {"t_sec": 240.0, "lat": null, "lon": null},
-    {"t_sec": 265.0, "lat": null, "lon": null}
+    {"t_sec": 242.5, "lat": -6.204347, "lon": 106.822494},
+    {"t_sec": 265.0, "lat": -6.205774, "lon": 106.822419}
   ]
 }

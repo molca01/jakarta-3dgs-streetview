@@ -48,6 +48,8 @@ export interface CorridorManifest {
   clipping_polygon_wgs84: [number, number][];
   transition: Partial<TransitionSettings>;
   metrics?: Record<string, number | string | boolean | null>;
+  /** relative URLs of optional semantic layers */
+  overlays?: { roads?: string; sensors?: string };
 }
 
 export interface CorridorIndexEntry {

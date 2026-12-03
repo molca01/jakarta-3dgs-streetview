@@ -103,6 +103,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--config", type=Path, required=True)
     d = sub.add_parser("demo", help="write a synthetic corridor into viewer/public/corridors")
     d.add_argument("--out", type=Path, default=None)
+    o = sub.add_parser("overlays", help="fetch OSM road/signal overlay for an exported corridor")
+    o.add_argument("--corridor-dir", type=Path, required=True)
     b = sub.add_parser("benchmark", help="write reports/ab_benchmark.md")
     b.add_argument("--configs", type=Path, nargs="+", required=True)
     b.add_argument("--out", type=Path, default=Path("reports/ab_benchmark.md"))
@@ -117,6 +119,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "demo":
         from .demo import write_demo_corridor
         write_demo_corridor(args.out)
+    elif args.cmd == "overlays":
+        from .overlays import write_road_overlay
+        write_road_overlay(args.corridor_dir)
     elif args.cmd == "benchmark":
         from .benchmark import write_report
         write_report(args.configs, args.out)

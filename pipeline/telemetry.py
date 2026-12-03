@@ -75,7 +75,9 @@ def load_manual_anchors(path: Path, offset: float) -> GpsTrack:
         raise GpsUnavailable(f"{path}: every anchor needs lat and lon (fill in the placeholders)")
     return _track(
         [a["t_sec"] for a in anchors], [a["lat"] for a in anchors], [a["lon"] for a in anchors],
-        [a.get("alt_m", 0.0) or 0.0 for a in anchors], offset, "manual_anchors", relative=False,
+        [a.get("alt_m", 0.0) or 0.0 for a in anchors], offset,
+        "manual_anchors_provisional" if isinstance(data, dict) and data.get("provisional") else "manual_anchors",
+        relative=False,
     )
 
 

@@ -36,7 +36,8 @@ def build_chunk_dataset(model: Model, cam_keep: np.ndarray, pt_keep: np.ndarray,
         link_or_copy(wd.images / im.name, out / "images" / im.name)
         mask = wd.masks / f"{im.name}.png"
         if mask.exists():
-            link_or_copy(mask, out / "masks" / mask.name)
+            # masks/<image stem>.png is what Brush (and nerfstudio) look up
+            link_or_copy(mask, out / "masks" / f"{Path(im.name).stem}.png")
     return len(sub.images)
 
 

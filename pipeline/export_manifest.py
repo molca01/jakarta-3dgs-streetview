@@ -109,8 +109,18 @@ def export_manifest(cfg: dict, wd: WorkDirs) -> dict:
             "gps_source": stats.get("gps_source"),
         },
     }
+    old = out / "corridor_manifest.json"
+    if old.exists() and (out / "overlays" / "roads.geojson").exists():
+        manifest["overlays"] = read_json(old).get("overlays", {})
     jsonschema.validate(manifest, load_schema("corridor_manifest.schema.json"))
     write_json(out / "corridor_manifest.json", manifest)
+    if ex.get("road_overlay", True) and "roads" not in manifest.get("overlays", {}):
+        try:
+            from .overlays import write_road_overlay
+            write_road_overlay(out)
+            manifest = read_json(out / "corridor_manifest.json")
+        except OSError as e:  # network is optional; `pipeline.cli overlays` can retry later
+            log(STAGE, f"warning: road overlay skipped ({e})")
 
     index_path = out.parent / "corridors_index.json"
     update_index(index_path, {"id": cfg["corridor_id"], "display_name": manifest["display_name"],

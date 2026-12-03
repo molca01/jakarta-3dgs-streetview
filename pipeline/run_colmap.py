@@ -127,6 +127,22 @@ def run_sfm(cfg: dict, wd: WorkDirs) -> Path:
     return txt
 
 
+def level_up_vectors(ups: np.ndarray, centers: np.ndarray) -> np.ndarray:
+    """Remove the travel-direction component from camera up vectors.
+
+    Dash/helmet cameras are usually pitched (Track A: ~11 deg up), so camera-up is
+    not gravity, and a straight-road GPS fit cannot recover pitch (collinear points).
+    Treating the mean travel direction (principal axis of the centres) as level keeps
+    roll from the cameras and drops mount pitch.
+    """
+    if len(centers) < 3:
+        return ups
+    c = centers - centers.mean(0)
+    d = np.linalg.svd(c, full_matrices=False)[2][0]
+    out = ups - np.outer(ups @ d, d)
+    return out / np.linalg.norm(out, axis=1, keepdims=True)
+
+
 def georeference(cfg: dict, wd: WorkDirs) -> dict:
     model_txt = wd.colmap / "sparse_txt"
     if not (model_txt / "images.txt").exists():
@@ -155,8 +171,9 @@ def georeference(cfg: dict, wd: WorkDirs) -> dict:
         refs.append(enu_by_name[im.name])
         ups.append(im.R.T @ up_cam)
     centers, refs = np.array(centers), np.array(refs)
+    ups = level_up_vectors(np.array(ups), centers)
 
-    sim, inliers = align_gravity_ransac(centers, refs, np.array(ups), float(cfg["sfm"]["gps_robust_max_error_m"]))
+    sim, inliers = align_gravity_ransac(centers, refs, ups, float(cfg["sfm"]["gps_robust_max_error_m"]))
     aligned_centers = sim.apply(centers)
     err = rmse(aligned_centers[inliers], refs[inliers])
     apply_similarity(model, sim.scale, sim.rot, sim.trans)

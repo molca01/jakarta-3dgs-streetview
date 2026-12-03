@@ -8,6 +8,7 @@ import { hermiteFlyPath, type FlyPath } from "./hermite";
 import { FpsMeter, Hud } from "./hud";
 import { loadIndex, loadManifest, type CorridorIndexEntry, type Vec3 } from "./manifest";
 import { StreetNavigator } from "./navigation";
+import { LiveJsonSensorSource, OverlayLayers } from "./overlays";
 import { DEFAULT_TRANSITION_CONFIG, TransitionController } from "./transition_controller";
 
 const GOOGLE_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
@@ -57,6 +58,7 @@ class App {
   private readonly fps = new FpsMeter();
   private readonly hud: Hud;
   private gizmo?: CalibrationGizmo;
+  private overlays?: OverlayLayers;
   private fly?: { path: FlyPath; t: number; s: number; dir0: Vec3; dir1: Vec3 };
   private lastTick = performance.now();
   private loading = false;
@@ -76,6 +78,20 @@ class App {
     $("copyMetrics").addEventListener("click", () => void this.copyMetrics());
     $<HTMLSelectElement>("corridorSelect").addEventListener("change", (e) =>
       void this.select((e.target as HTMLSelectElement).value));
+    const layer = (id: string, name: "roads" | "flood" | "sensors") =>
+      $<HTMLInputElement>(id).addEventListener("change", (e) => {
+        const on = (e.target as HTMLInputElement).checked;
+        this.overlays?.setVisible(name, on);
+        if (name === "flood") $<HTMLInputElement>("floodDepth").disabled = !on;
+      });
+    layer("layerRoads", "roads");
+    layer("layerFlood", "flood");
+    layer("layerSensors", "sensors");
+    $<HTMLInputElement>("floodDepth").addEventListener("input", (e) => {
+      const d = Number((e.target as HTMLInputElement).value);
+      $("floodDepthLabel").textContent = `${d.toFixed(2)} m`;
+      this.overlays?.setFloodDepth(d);
+    });
     const scrub = $<HTMLInputElement>("scrubber");
     scrub.addEventListener("input", () => {
       if (this.nav.active && this.nav.mode === "rail") this.nav.s = Number(scrub.value);
@@ -126,12 +142,15 @@ class App {
       const entry = this.entries.find((e) => e.id === id);
       if (!entry) throw new Error(`unknown corridor ${id}`);
       if (this.nav.active) this.exitStreet(false);
+      this.overlays?.destroy();
+      this.overlays = undefined;
       this.corridor?.destroy();
       const manifestUrl = `${CORRIDORS_BASE}/${entry.manifest_url}`;
       const manifest = await loadManifest(manifestUrl);
       const corridor = new Corridor(this.viewer, manifest, manifestUrl, this.google);
       await corridor.mount();
       this.corridor = corridor;
+      await this.mountOverlays(corridor, manifestUrl);
       this.setupGizmo(corridor);
       const scrub = $<HTMLInputElement>("scrubber");
       scrub.max = String(corridor.trajectory.length);
@@ -143,6 +162,23 @@ class App {
     } finally {
       this.loading = false;
     }
+  }
+
+  private async mountOverlays(c: Corridor, manifestUrl: string): Promise<void> {
+    const overlays = new OverlayLayers(this.viewer, c, manifestUrl);
+    // live feed: ?sensors=<url> or manifest.overlays.sensors; otherwise simulated placeholders
+    const live = new URLSearchParams(location.search).get("sensors") ?? c.manifest.overlays?.sensors;
+    const source = live ? new LiveJsonSensorSource("live", new URL(live, new URL(manifestUrl, location.href)).href) : undefined;
+    const { roads } = await overlays.load(source);
+    this.overlays = overlays;
+    const roadsBox = $<HTMLInputElement>("layerRoads");
+    roadsBox.disabled = roads === 0;
+    $("roadsNote").textContent = roads ? `(${roads}, OSM)` : "(none: run pipeline overlays)";
+    $("sensorsNote").textContent = overlays.sensorsSimulated ? "(SIMULATED)" : "(live)";
+    $("sensorsNote").className = overlays.sensorsSimulated ? "muted sim" : "muted";
+    for (const [id, name] of [["layerRoads", "roads"], ["layerFlood", "flood"], ["layerSensors", "sensors"]] as const)
+      overlays.setVisible(name, $<HTMLInputElement>(id).checked && !$<HTMLInputElement>(id).disabled);
+    overlays.setFloodDepth(Number($<HTMLInputElement>("floodDepth").value));
   }
 
   private setupGizmo(c: Corridor): void {

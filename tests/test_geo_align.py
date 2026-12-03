@@ -89,6 +89,24 @@ def test_gravity_alignment_recovers_similarity_on_straight_road():
     np.testing.assert_allclose(sim.apply(off_model), off, atol=0.6)
 
 
+def test_pitched_camera_up_vectors_are_levelled():
+    """A camera pitched 11 deg up (Track A) must not tilt the aligned road."""
+    from pipeline.run_colmap import level_up_vectors
+    rng = np.random.default_rng(1)
+    n = 30
+    enu = np.column_stack([np.zeros(n), np.linspace(0, 150, n), np.zeros(n)])
+    true_rot, true_s, true_t = _random_rot(rng), 0.1, np.array([1.0, 2.0, 3.0])
+    model_pts = ((enu - true_t) / true_s) @ true_rot
+    p = math.radians(11)  # camera up leans back against the travel direction (+N)
+    up_pitched = true_rot.T @ np.array([0, -math.sin(p), math.cos(p)])
+    ups = np.tile(up_pitched, (n, 1))
+    sim, _ = align_gravity_ransac(model_pts, enu, level_up_vectors(ups, model_pts), max_error_m=3.0)
+    z = sim.apply(model_pts)[:, 2]
+    assert np.ptp(z) < 0.5
+    sim_raw, _ = align_gravity_ransac(model_pts, enu, ups, max_error_m=3.0)
+    assert np.ptp(sim_raw.apply(model_pts)[:, 2]) > 20  # the bug this guards against
+
+
 def test_apply_similarity_preserves_projection():
     rng = np.random.default_rng(3)
     R = _random_rot(rng)

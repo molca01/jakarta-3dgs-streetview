@@ -36,7 +36,7 @@ sfm:
   gps_robust_max_error_m: 3.0
 
 training:
-  backend: "gsplat"
+  backend: "brush"                     # local (Windows, no nvcc); Colab uses gsplat, see colab/README.md
   chunk_length_m: 150.0
   chunk_overlap_m: 25.0
   iterations: 15000

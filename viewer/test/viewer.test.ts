@@ -131,3 +131,35 @@ describe("fly-in path", () => {
     expect(p.sample(1.5).blend).toBeCloseTo(0.5);
   });
 });
+
+describe("overlays", async () => {
+  const { lonLatToLocal, roadWidthM, SimulatedSensorSource, mulberry32 } = await import("../src/overlays");
+  const anchor = { lat: -6.2043, lon: 106.8225, alt_m: 0 };
+
+  it("lon/lat -> local ENU: 0.001 deg north is ~110.6 m north", () => {
+    const p = lonLatToLocal(anchor, anchor.lon, anchor.lat + 0.001);
+    expect(Math.abs(p[0])).toBeLessThan(0.01);
+    expect(p[1]).toBeCloseTo(110.6, 0);
+  });
+
+  it("road width prefers the tagged width, else lanes x 3.3 m", () => {
+    expect(roadWidthM({ kind: "road", lanes: 4 })).toBeCloseTo(13.2);
+    expect(roadWidthM({ kind: "road", lanes: 2, width_m: 9 })).toBe(9);
+  });
+
+  it("simulated sensors are deterministic, flagged, and roadside", async () => {
+    const pts: TrajectoryPoint[] = Array.from({ length: 201 }, (_, i) => ({ s_m: i, pos: [0, i, 0], forward: [0, 1, 0] }));
+    const traj = new Trajectory(pts);
+    const a = await new SimulatedSensorSource(traj, "x", () => 0).read();
+    const b = await new SimulatedSensorSource(traj, "x", () => 0).read();
+    expect(a).toEqual(b);
+    expect(a.length).toBe(5);
+    for (const r of a) {
+      expect(r.simulated).toBe(true);
+      const lateral = Math.abs(r.local![0]);
+      expect(lateral).toBeGreaterThan(8);
+      expect(lateral).toBeLessThan(14);
+    }
+    expect(mulberry32(1)()).not.toBe(mulberry32(2)());
+  });
+});

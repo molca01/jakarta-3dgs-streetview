@@ -36,6 +36,7 @@ export class Corridor {
   private ribbon?: Cesium.Entity;
   private clipEnabled = false;
   private opacity = 0;
+  private frameListeners = new Set<() => void>();
 
   constructor(
     private readonly viewer: Cesium.Viewer,
@@ -120,6 +121,16 @@ export class Corridor {
     for (const c of this.chunks) c.tileset.modelMatrix = m;
     this.updateRibbon();
     this.updateClipping();
+    for (const cb of this.frameListeners) cb();
+  }
+
+  /** Called after every calibration change (overlays re-project through the new frame). */
+  onFrameChange(cb: () => void): void {
+    this.frameListeners.add(cb);
+  }
+
+  offFrameChange(cb: () => void): void {
+    this.frameListeners.delete(cb);
   }
 
   // --- ribbon & clipping ----------------------------------------------------
