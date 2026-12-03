@@ -109,11 +109,18 @@ def train_3dgs(cfg: dict, wd: WorkDirs, prepare_only: bool = False) -> list:
 
     ims = sorted(model.images.values(), key=lambda x: x.name)
     centers = np.array([im.center for im in ims])
+    # views of frames georeference dropped as outliers have bad poses: never train on them
+    on_path = {p["frame_id"] for p in traj}
+    frame_of = {m["name"]: m["frame_id"] for m in read_json(wd.images_meta)["images"]}
+    good = np.array([frame_of.get(im.name) in on_path for im in ims])
+    if not good.all():
+        log(STAGE, f"skipping {int((~good).sum())} view(s) of outlier frames")
     if not prepare_only:
         reset_dir(wd.train)
     results, prepared = [], []
     for ch in chunks:
         cams, pts = select_for_chunk(ch, index, centers, model.points_xyz)
+        cams = cams & good
         cdir = wd.train / ch.chunk_id
         n_imgs = build_chunk_dataset(model, cams, pts, wd, cdir / "data")
         log(STAGE, f"{ch.chunk_id}: s=[{ch.s0:.0f},{ch.s1:.0f}] m, {n_imgs} images, {int(pts.sum())} points")

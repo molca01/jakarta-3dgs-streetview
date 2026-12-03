@@ -52,7 +52,11 @@ Stages: `extract_frames → slice_360 → generate_masks → run_colmap → geor
 
 Both test videos are YouTube downloads with **no GPS**. Open `data/anchors/*.json`, then for at least 2 moments in the clip (start, end, and any turns) write down the video time `t_sec` and the matching `lat`/`lon` from a pin in Google Maps. Then run `--from georeference`; SfM doesn't need to be re-run. Hints for each clip are in the files.
 
-`data/anchors/jakarta_regular.json` currently holds **provisional** anchors derived from OSM landmarks (`"provisional": true`). They show up as `gps_source: manual_anchors_provisional` in stats and the manifest. Its scale is only good to about ±30%: replace the anchors with real pins, or fix scale with the calibration gizmo.
+Both anchor files currently hold **provisional** estimates from the video plus OSM (`"provisional": true`). They show up as `gps_source: manual_anchors_provisional` in stats and the manifest. Each file's `_provisional` note says how it was derived:
+- **Track A**, Jl. Sudirman southbound at Dukuh Atas: the statue and the footbridge (found in the SfM point cloud) fix the scale to about 3%, and the OSM carriageway fixes the heading. Position is good to about 5 m.
+- **Track B**, the Sunter toll gate on-ramp onto the Wiyoto Wiyono toll road: the booth departure and the ramp gore are fixed, and the SfM path matches the OSM ramp to about 1 m cross-track. Along-track error is about 15 m. The SfM frames after about 109 s are disconnected, so georeference drops them and the corridor ends at the merge.
+
+Real GPS pins still beat these estimates. Georeference drops frames that are GPS outliers or spikes off the path, and training skips their views.
 
 ### Training backends
 

@@ -1,9 +1,14 @@
 {
-  "_help": "Track A has no GPS. Scrub the clip (video seconds 240-265), find >=2 recognisable spots, drop a pin in Google Maps and copy lat/lon. t_sec is the video timestamp in seconds. Add more anchors at turns. alt_m is optional (the viewer's 'Snap to ground' fixes height).",
-  "_provisional": "PROVISIONAL, not surveyed. The rider heads south on Jl. Jenderal Sudirman (Indofood Tower is ahead-left). Anchor 1: the OSM memorial 'Sudirman' (node at -6.2043473, 106.8224219) is abeam at about 242.5 s; it is shifted 8 m east onto the southbound carriageway. Anchor 2: 158 m further along Sudirman at bearing 183 deg, assuming ~7 m/s from footbridge parallax. Speed, and therefore corridor scale, is uncertain by about +-30%. Replace both with Google Maps pins when available.",
   "provisional": true,
+  "_provisional": "Estimated from the video plus OSM, not from GPS. The rider heads south on the southbound carriageway of Jl. Jenderal Sudirman (OSM way 1288769143), past the Sudirman statue (OSM node -6.2043473, 106.8224219), abeam at ~242.5 s, under the Dukuh Atas footbridge (OSM way 29043024, which crosses 51.7 m south of the statue) and past halte Dukuh Atas 1 at 250-257 s. Method: (1) a first fit on the statue plus a speed guess. (2) The footbridge shows up in the SfM point cloud (250 points, 5.4 m above the road), 49.4 m south of the statue in that fit, so the path is scaled x1.047 about the statue. (3) It is rotated -4.25 deg to follow the OSM carriageway centreline, leaving a 1.2 m std lateral residual, ~3.9 m toward the median. The anchors below are samples of that path. Expected error: scale ~3%, position ~5 m, mostly from the statue timing.",
   "anchors": [
-    {"t_sec": 242.5, "lat": -6.204347, "lon": 106.822494},
-    {"t_sec": 265.0, "lat": -6.205774, "lon": 106.822419}
+    {"t_sec": 240.0, "lat": -6.2041978, "lon": 106.8225345},
+    {"t_sec": 242.5, "lat": -6.2043577, "lon": 106.8225050},
+    {"t_sec": 246.0, "lat": -6.2045794, "lon": 106.8224653},
+    {"t_sec": 249.5, "lat": -6.2048016, "lon": 106.8224305},
+    {"t_sec": 253.0, "lat": -6.2050371, "lon": 106.8224005},
+    {"t_sec": 257.0, "lat": -6.2053028, "lon": 106.8223702},
+    {"t_sec": 261.0, "lat": -6.2055653, "lon": 106.8223424},
+    {"t_sec": 264.9, "lat": -6.2058263, "lon": 106.8223119}
   ]
 }

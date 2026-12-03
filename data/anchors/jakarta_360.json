@@ -1,7 +1,14 @@
 {
-  "_help": "Track B has no GPS. Scrub the clip (video seconds 70-115), find >=2 recognisable spots (toll gate, overpass), drop a pin in Google Maps and copy lat/lon. t_sec is the video timestamp in seconds. alt_m is optional.",
+  "provisional": true,
+  "_provisional": "Estimated from the video plus OSM, not from GPS. Location: Gerbang Tol Sunter (OSM toll_booth -6.158951, 106.883401), northbound on-ramp (OSM ways 810393113/810393114) onto Jl. Tol Lingkar Wiyoto Wiyono (Cawang-Tanjung Priok). Evidence: elevated mainline on the car's right all the way up the ramp; 'Keluar Sunter Podomoro / Kelapa Gading 400 m' sign at ~120 s; halte '...KA MAS' (Cempaka Mas) at ~20 s. Landmarks: leaves the booth at ~61.5 s; the ramp gore (barrier ends, chevrons) at ~108.5 s = OSM merge node. A first fit on those two gave SfM scale 30.8 m/unit, with the SfM path on the OSM ramp line to ~1 m cross-track and <1 deg heading. The in-between anchors are that fitted path, shifted so 108.5 s sits on the merge node, because linear-in-time interpolation ignored the car accelerating from the booth. The shifted path puts 70 s 36 m past the gate, consistent with pulling away from rest. Expected error: ~5 m cross-track, ~15 m along-track. The SfM frames after ~109 s form a disconnected piece and georeference drops them as outliers, so the corridor ends at the merge (~376 m).",
   "anchors": [
-    {"t_sec": 70.0, "lat": null, "lon": null},
-    {"t_sec": 115.0, "lat": null, "lon": null}
+    {"t_sec": 61.5, "lat": -6.158951, "lon": 106.883401},
+    {"t_sec": 70.0, "lat": -6.1586655, "lon": 106.8835556},
+    {"t_sec": 78.0, "lat": -6.1582110, "lon": 106.8838679},
+    {"t_sec": 86.0, "lat": -6.1577290, "lon": 106.8841712},
+    {"t_sec": 94.0, "lat": -6.1572055, "lon": 106.8844999},
+    {"t_sec": 101.0, "lat": -6.1566915, "lon": 106.8848294},
+    {"t_sec": 108.5, "lat": -6.1560548, "lon": 106.8852426},
+    {"t_sec": 114.7, "lat": -6.1557307, "lon": 106.8856499}
   ]
 }

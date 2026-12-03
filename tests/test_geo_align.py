@@ -128,3 +128,28 @@ def test_rotation_between():
     r = rotation_between(a, b)
     np.testing.assert_allclose(r @ (a / np.linalg.norm(a)), b, atol=1e-12)
     np.testing.assert_allclose(rotation_between(b, -b) @ b, -b, atol=1e-12)
+
+
+def test_trajectory_drops_outlier_frames():
+    from pipeline.run_colmap import trajectory_from_views
+    by_name, names, centers, inl = {}, [], [], []
+    for f in range(5):
+        for cam in range(2):
+            n = f"f{f}_c{cam}"
+            by_name[n] = {"frame_id": f"f{f}", "timestamp_sec": float(f)}
+            names.append(n)
+            bad = f == 3  # misregistered frame, far off the road
+            centers.append([400.0, -400.0, 40.0] if bad else [0.0, -10.0 * f, 0.0])
+            inl.append(not bad)
+    traj = trajectory_from_views(names, np.array(centers), np.array(inl), by_name)
+    assert [t["frame_id"] for t in traj] == ["f0", "f1", "f2", "f4"]
+    assert traj[-1]["pos"] == [0.0, -40.0, 0.0]
+
+
+def test_trajectory_drops_spikes_that_pass_gps():
+    from pipeline.run_colmap import trajectory_from_views
+    by_name = {f"f{f}": {"frame_id": f"f{f}", "timestamp_sec": float(f)} for f in range(6)}
+    centers = np.array([[0.0, -5.0 * f, 0.0] for f in range(6)])
+    centers[2] = [-20.0, -25.0, 0.0]  # glitch, still within the GPS threshold
+    traj = trajectory_from_views(list(by_name), centers, np.ones(6, bool), by_name)
+    assert [t["frame_id"] for t in traj] == ["f0", "f1", "f3", "f4", "f5"]

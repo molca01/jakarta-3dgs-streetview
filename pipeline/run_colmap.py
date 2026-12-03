@@ -143,6 +143,35 @@ def level_up_vectors(ups: np.ndarray, centers: np.ndarray) -> np.ndarray:
     return out / np.linalg.norm(out, axis=1, keepdims=True)
 
 
+def trajectory_from_views(names: list[str], centers: np.ndarray, inliers: np.ndarray,
+                          by_name: dict) -> list[dict]:
+    """Rail-drive path: one centre per captured instant (rig views share a centre).
+
+    Frames whose views are mostly GPS outliers are left out: a single misregistered
+    frame can sit hundreds of metres off the road and would wreck the path length."""
+    per_frame: dict[str, list] = {}
+    for n, c, ok in zip(names, centers, inliers):
+        fr = by_name[n]
+        per_frame.setdefault(fr["frame_id"], [fr["timestamp_sec"], [], 0])
+        per_frame[fr["frame_id"]][1].append(c)
+        per_frame[fr["frame_id"]][2] += int(ok)
+    kept = {fid: v for fid, v in per_frame.items() if 2 * v[2] >= len(v[1])}
+    traj = [{"frame_id": fid, "t_sec": t, "pos": np.mean(cs, axis=0).tolist()}
+            for fid, (t, cs, _) in sorted(kept.items(), key=lambda kv: kv[1][0])]
+    # a frame can pass the GPS test (loose threshold) yet jump off the path: drop spikes
+    while len(traj) >= 3:
+        p = np.array([f["pos"] for f in traj])
+        step = np.median(np.linalg.norm(np.diff(p, axis=0), axis=1))
+        dev = np.linalg.norm(p[1:-1] - 0.5 * (p[:-2] + p[2:]), axis=1)
+        worst = int(np.argmax(dev))
+        if dev[worst] <= max(5.0, 2.5 * step):
+            break
+        del traj[worst + 1]
+    if len(traj) < len(per_frame):
+        log(STAGE, f"trajectory: dropped {len(per_frame) - len(traj)} outlier frame(s)")
+    return traj
+
+
 def georeference(cfg: dict, wd: WorkDirs) -> dict:
     model_txt = wd.colmap / "sparse_txt"
     if not (model_txt / "images.txt").exists():
@@ -187,12 +216,7 @@ def georeference(cfg: dict, wd: WorkDirs) -> dict:
         log(STAGE, f"warning: could not write BIN model ({e}); TXT is still available")
 
     # Rail-drive path: one aligned centre per captured instant (rig views share a centre).
-    per_frame: dict[str, list] = {}
-    for n, c in zip(names, aligned_centers):
-        fr = by_name[n]
-        per_frame.setdefault(fr["frame_id"], [fr["timestamp_sec"], []])[1].append(c)
-    traj = [{"frame_id": fid, "t_sec": t, "pos": np.mean(cs, axis=0).tolist()}
-            for fid, (t, cs) in sorted(per_frame.items(), key=lambda kv: kv[1][0])]
+    traj = trajectory_from_views(names, aligned_centers, inliers, by_name)
     write_json(wd.colmap / "trajectory_enu.json", traj)
 
     n_total = len(meta["images"])
