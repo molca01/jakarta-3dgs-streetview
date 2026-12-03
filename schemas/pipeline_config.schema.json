@@ -216,14 +216,30 @@
           "default": "auto"
         },
         "ego_below_elevation_deg": {
-          "type": [
-            "number",
-            "null"
+          "description": "360 rigs: ignore rays below this elevation (car roof). A number, or [[yaw_deg, elev_deg], ...] interpolated by yaw (0 = forward, + = right)",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 0
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
           ],
-          "default": null,
-          "minimum": -90,
-          "maximum": 0,
-          "description": "360 rigs: ignore every pixel whose ray points below this elevation (car roof/hood)"
+          "default": null
         }
       }
     },

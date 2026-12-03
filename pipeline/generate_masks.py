@@ -27,9 +27,22 @@ def static_ego_mask(h: int, w: int, bottom_ratio: float, polygons: list) -> np.n
     return m
 
 
+def elevation_threshold(yaw_deg: np.ndarray, profile) -> np.ndarray:
+    """Roof cutoff per ray yaw: a constant, or [[yaw, elev], ...] interpolated around the circle."""
+    if np.isscalar(profile):
+        return np.full_like(yaw_deg, float(profile), dtype=np.float64)
+    pts = sorted(((float(y) % 360.0, float(e)) for y, e in profile))
+    ys = np.array([y for y, _ in pts])
+    es = np.array([e for _, e in pts])
+    ys = np.concatenate([ys - 360.0, ys, ys + 360.0])
+    es = np.tile(es, 3)
+    return np.interp(np.mod(yaw_deg, 360.0), ys, es)
+
+
 def below_elevation_mask(size: int, hfov_deg: float, yaw_deg: float, pitch_deg: float,
-                         min_elev_deg: float) -> np.ndarray:
-    """1 where a rig crop's pixel ray points below `min_elev_deg` (car roof/hood in 360 footage)."""
+                         min_elev_deg) -> np.ndarray:
+    """1 where a rig crop's pixel ray points below the roof cutoff (car roof/hood in 360 footage).
+    `min_elev_deg` is a number or a [[yaw_deg, elev_deg], ...] profile (the camera is rarely centred)."""
     from .slice_360 import pinhole_focal, rotation_yaw_pitch
     f = pinhole_focal(size, hfov_deg)
     c = (size - 1) * 0.5
@@ -38,7 +51,8 @@ def below_elevation_mask(size: int, hfov_deg: float, yaw_deg: float, pitch_deg: 
     d /= np.linalg.norm(d, axis=-1, keepdims=True)
     world = d @ rotation_yaw_pitch(yaw_deg, pitch_deg).T
     elev = np.degrees(np.arcsin(np.clip(-world[..., 1], -1, 1)))
-    return (elev < min_elev_deg).astype(np.uint8)
+    ray_yaw = np.degrees(np.arctan2(world[..., 0], world[..., 2]))
+    return (elev < elevation_threshold(ray_yaw, min_elev_deg)).astype(np.uint8)
 
 
 def combine_mask(h: int, w: int, dynamic: np.ndarray | None, sky: np.ndarray | None,
@@ -139,7 +153,7 @@ def generate_masks(cfg: dict, wd: WorkDirs) -> dict:
         size = int(meta["camera"]["width"])
         hfov = float(cfg["rig_360"]["hfov_deg"])
         for v in meta["rig"]:
-            elev_masks[v["cam"]] = below_elevation_mask(size, hfov, v["yaw_deg"], v["pitch_deg"], float(min_elev))
+            elev_masks[v["cam"]] = below_elevation_mask(size, hfov, v["yaw_deg"], v["pitch_deg"], min_elev)
     stats = []
     for i, im in enumerate(meta["images"]):
         img = cv2.imread(str(wd.images / im["name"]), cv2.IMREAD_COLOR)

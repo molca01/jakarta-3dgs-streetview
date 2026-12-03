@@ -32,7 +32,9 @@ masking:
   mask_sky: true
   dilation_px: 10
   ego_vehicle_bottom_crop_ratio: 0.0
-  ego_below_elevation_deg: -10.0        # reflective car roof fills the lower hemisphere
+  # Reflective car roof, measured on the equirect at 1:35 (+~3 deg margin). Camera sits
+  # left of centre, so the roof edge is lowest to the right. [yaw_deg, elevation_deg]
+  ego_below_elevation_deg: [[0, -17], [45, -22], [90, -33], [135, -27], [180, -17], [-135, -17], [-90, -23], [-45, -22]]
 
 sfm:
   matcher: "rig_custom"           # explicit intra-rig + temporal pair list

@@ -205,3 +205,11 @@ def test_below_elevation_mask():
     assert m[0, c] == 0
     level = below_elevation_mask(101, 90, 0, 0, 0)
     assert level[:c].sum() == 0 and level[c + 1:].all()
+
+
+def test_elevation_profile_by_yaw():
+    from pipeline.generate_masks import elevation_threshold
+    prof = [[0, -10], [90, -30], [180, -10], [-90, -20]]
+    t = elevation_threshold(np.array([0.0, 45.0, 90.0, 270.0, -45.0, 359.0]), prof)
+    np.testing.assert_allclose(t, [-10, -20, -30, -20, -15, -10 - 10 * 1 / 90], atol=1e-9)
+    assert elevation_threshold(np.array([12.0]), -7)[0] == -7
