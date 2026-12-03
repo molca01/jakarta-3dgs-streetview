@@ -56,10 +56,10 @@ export interface BuildingFeature {
   properties: { kind: "building"; name?: string | null; height_m: number; min_height_m: number; height_tagged: boolean };
 }
 
-/** Facade tint by height: low-rise warm grey, towers cool glassy blue-grey. */
+/** Facade tint by height: near-white low-rise, towers a faint cool grey (reads well on clean and satellite maps). */
 export function buildingColor(h: number): [number, number, number] {
-  const t = Math.max(0, Math.min(1, (h - 8) / 120));
-  return [0.86 - 0.3 * t, 0.84 - 0.22 * t, 0.8 - 0.08 * t];
+  const t = Math.max(0, Math.min(1, (h - 8) / 150));
+  return [0.95 - 0.13 * t, 0.95 - 0.1 * t, 0.96 - 0.05 * t];
 }
 
 /** lon/lat -> the corridor's *uncalibrated* local ENU (calibration is applied later by worldFromLocal). */

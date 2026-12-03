@@ -74,6 +74,13 @@ Real GPS pins still beat these estimates. Georeference drops frames that are GPS
 | C | Calibration gizmo (E/N/U, heading/pitch/roll, scale, clip margin, snap to ground, copy JSON) |
 | Esc | Back to the 3D map |
 
+**Map style** (toolbar, remembered between visits):
+- *Clean* (default) and *Dark* use Esri's keyless Light/Dark Gray Canvas. They need attribution, and production use needs an ArcGIS account.
+- *Satellite 3D* uses Google Photorealistic 3D Tiles. They load only when this style is picked, because each load costs one Google root request.
+- *OSM* is the standard OSM tile map.
+
+The flat styles draw the map at ellipsoid height 0, about 27 m below Jakarta's real ground, so the corridor gets a display-only lift that sits its road on the map. Calibration is untouched, and *Snap to ground* needs Satellite 3D.
+
 **Layers panel** (right): *3D buildings* (on by default) extrudes OSM footprints within ~700 m of the corridor. Heights come from `height` or `building:levels` × 3.2 m, with a 6–8 m default when untagged; `building:part`s replace their outline. This layer is needed because Google Photorealistic 3D Tiles have **no 3D mesh for Jakarta**: they show satellite imagery on terrain, which looks flat, while cities like Singapore are fully 3D. `pipeline.cli overlays --corridor-dir … [--only buildings]` refreshes it. If Google returns HTTP 429 (quota or rate limit), the viewer says so and falls back to the OSM map. *Roads & signals* draws OSM roads as lane-width bands (lanes × 3.3 m, or the tagged width), with signals as red dots and crossings as white dots. *Flood scenario* is a uniform water depth over the corridor with a 0–2 m slider. It is a what-if visual, not a hydraulic model. *Sensors* are **simulated** placeholders by default and labelled so. Point the viewer at a live feed with `?sensors=<url>` or `manifest.overlays.sensors` (JSON `[{id, kind, label, value, unit, lon, lat, updated}]`).
 
 In street view, the hole cut in the Google mesh is filled with an asphalt surface at road level, so thin splats show road instead of empty space.

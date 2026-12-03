@@ -39,17 +39,44 @@ export class Corridor {
   private clipEnabled = false;
   private opacity = 0;
   private frameListeners = new Set<() => void>();
+  /** Display-only lift (m) on top of calibration, e.g. to sit the road on a flat map at h=0. */
+  private displayUp = 0;
 
   constructor(
     private readonly viewer: Cesium.Viewer,
     readonly manifest: CorridorManifest,
     private readonly baseUrl: string,
-    private readonly googleTiles: Cesium.Cesium3DTileset | undefined,
+    private googleTiles: Cesium.Cesium3DTileset | undefined,
   ) {
     this.trajectory = new Trajectory(manifest.trajectory_enu);
     this.transition = { ...DEFAULT_TRANSITION, ...manifest.transition };
     this.calibration = { ...DEFAULT_CALIBRATION, ...manifest.calibration_offset, ...this.storedCalibration() };
-    this.frame = corridorFrame(manifest.anchor_wgs84, this.calibration);
+    this.frame = this.computeFrame();
+  }
+
+  private computeFrame(): CorridorFrame {
+    return corridorFrame(this.manifest.anchor_wgs84, { ...this.calibration, up_m: this.calibration.up_m + this.displayUp });
+  }
+
+  /** Shift everything vertically for display without touching the stored calibration. */
+  setDisplayUp(m: number): void {
+    this.displayUp = m;
+    this.frame = this.computeFrame();
+    this.applyCalibration();
+  }
+
+  /** Median ellipsoid height of the road line with no display lift (what calibration alone gives). */
+  roadEllipsoidHeight(): number {
+    const hs = this.trajectory.points.map((p) => ecefToGeodetic(transformPoint(this.frame.worldFromLocal, p.pos))[2] - this.displayUp);
+    hs.sort((a, b) => a - b);
+    return hs[Math.floor(hs.length / 2)];
+  }
+
+  /** Swap the Google tileset in or out (map style changes); clipping follows. */
+  setGoogleTiles(t: Cesium.Cesium3DTileset | undefined): void {
+    if (this.googleTiles && this.googleTiles !== t) this.googleTiles.clippingPolygons = new Cesium.ClippingPolygonCollection();
+    this.googleTiles = t;
+    this.updateClipping();
   }
 
   get id(): string {
@@ -96,7 +123,7 @@ export class Corridor {
 
   setCalibration(c: CalibrationOffset): void {
     this.calibration = { ...c };
-    this.frame = corridorFrame(this.manifest.anchor_wgs84, this.calibration);
+    this.frame = this.computeFrame();
     localStorage.setItem(this.storageKey, JSON.stringify(this.calibration));
     this.applyCalibration();
   }
@@ -199,7 +226,6 @@ export class Corridor {
    * wherever the splats are thin you see road instead of empty space.
    */
   private updateUnderlay(): void {
-    if (!this.googleTiles) return;
     const ring = this.clippingRingLocal().map(([e, n]) => [e, n, surfaceZ(this.trajectory, [e, n, 0]) - 0.04] as Vec3);
     ring.pop();
     const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);

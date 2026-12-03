@@ -30,36 +30,42 @@ function banner(text: string | null): void {
   el.classList.toggle("hidden", !text);
 }
 
-async function createViewer(): Promise<{ viewer: Cesium.Viewer; google?: Cesium.Cesium3DTileset }> {
+export type MapStyle = "clean" | "dark" | "satellite" | "osm";
+const STYLE_KEY = "mapStyle";
+
+/**
+ * Flat basemaps, all keyless. Clean/Dark are Esri's Light/Dark Gray Canvas (attribution required;
+ * fine for demos, production use needs an ArcGIS account). CARTO now watermarks tiles without a key.
+ */
+function basemap(style: Exclude<MapStyle, "satellite">): Cesium.ImageryLayer {
+  if (style === "osm")
+    return new Cesium.ImageryLayer(new Cesium.OpenStreetMapImageryProvider({ url: "https://tile.openstreetmap.org/", maximumLevel: 19 }));
+  const canvas = style === "dark" ? "World_Dark_Gray_Base" : "World_Light_Gray_Base";
+  return new Cesium.ImageryLayer(new Cesium.UrlTemplateImageryProvider({
+    url: `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${canvas}/MapServer/tile/{z}/{y}/{x}`,
+    maximumLevel: 16,
+    credit: new Cesium.Credit("Esri, HERE, Garmin, © OpenStreetMap contributors", true),
+  }));
+}
+
+function googleFailure(e: unknown): string {
+  // Cesium rejects with a RequestErrorEvent (statusCode, no message) for HTTP errors
+  const status = (e as { statusCode?: number }).statusCode;
+  if (status === 429)
+    return "HTTP 429: the key's Map Tiles quota or rate limit is used up (each load costs one root request; it resets, or raise it in Google Cloud console)";
+  return status ? `HTTP ${status}` : (e as Error).message ?? String(e);
+}
+
+function createViewer(): Cesium.Viewer {
   if (ION_TOKEN) Cesium.Ion.defaultAccessToken = ION_TOKEN;
-  const osmLayer = () =>
-    new Cesium.ImageryLayer(new Cesium.OpenStreetMapImageryProvider({ url: "https://tile.openstreetmap.org/", maximumLevel: 19 }));
   const viewer = new Cesium.Viewer("cesiumContainer", {
-    baseLayer: GOOGLE_KEY ? false : osmLayer(),
+    baseLayer: false,
     baseLayerPicker: false, geocoder: false, timeline: false, animation: false, homeButton: false,
     sceneModePicker: false, navigationHelpButton: false, fullscreenButton: false, infoBox: false,
     selectionIndicator: false,
   });
   viewer.scene.camera.setView({ destination: JAKARTA });
-  let google: Cesium.Cesium3DTileset | undefined;
-  if (GOOGLE_KEY) {
-    try {
-      google = await Cesium.createGooglePhotorealistic3DTileset({ key: GOOGLE_KEY });
-      viewer.scene.primitives.add(google);
-      viewer.scene.globe.show = false;
-    } catch (e) {
-      // Cesium rejects with a RequestErrorEvent (statusCode, no message) for HTTP errors
-      const status = (e as { statusCode?: number }).statusCode;
-      const why = status === 429
-        ? "HTTP 429: the key's Map Tiles quota or rate limit is used up (each page load costs one root request; it resets, or raise it in Google Cloud console)"
-        : status ? `HTTP ${status}` : (e as Error).message ?? String(e);
-      banner(`Google Photorealistic 3D Tiles failed to load (${why}). Showing the OSM map instead.`);
-      viewer.imageryLayers.add(osmLayer());
-    }
-  } else {
-    banner("No VITE_GOOGLE_MAPS_API_KEY in viewer/.env — showing a flat OSM globe (no 3D city, no clipping).");
-  }
-  return { viewer, google };
+  return viewer;
 }
 
 class App {
@@ -74,7 +80,16 @@ class App {
   private lastTick = performance.now();
   private loading = false;
 
-  constructor(private readonly viewer: Cesium.Viewer, private readonly google?: Cesium.Cesium3DTileset) {
+  /** Loaded lazily the first time Satellite is picked: every load costs one Google root request. */
+  private googleTiles?: Cesium.Cesium3DTileset;
+  style: MapStyle = "clean";
+
+  /** The Google tileset only while the Satellite style is active. */
+  get google(): Cesium.Cesium3DTileset | undefined {
+    return this.style === "satellite" ? this.googleTiles : undefined;
+  }
+
+  constructor(private readonly viewer: Cesium.Viewer) {
     this.nav = new StreetNavigator(viewer);
     this.hud = new Hud($("ui"), this.fps);
     viewer.scene.preUpdate.addEventListener(() => this.tick());
@@ -88,6 +103,8 @@ class App {
     $("driveCar").addEventListener("click", () => this.toggleDrive());
     $("calib").addEventListener("click", () => this.gizmo?.toggle());
     $("copyMetrics").addEventListener("click", () => void this.copyMetrics());
+    $<HTMLSelectElement>("mapStyle").addEventListener("change", (e) =>
+      void this.setStyle((e.target as HTMLSelectElement).value as MapStyle));
     $<HTMLSelectElement>("corridorSelect").addEventListener("change", (e) =>
       void this.select((e.target as HTMLSelectElement).value));
     const layer = (id: string, name: "roads" | "flood" | "sensors" | "buildings") =>
@@ -128,6 +145,48 @@ class App {
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
   }
 
+  /**
+   * Map style. Satellite = Google Photorealistic 3D Tiles (true ground height, clipping).
+   * Flat styles draw the globe at ellipsoid height 0, about 27 m below Jakarta's real ground,
+   * so the corridor gets a display-only lift that puts its road just above the map.
+   */
+  async setStyle(style: MapStyle): Promise<void> {
+    const v = this.viewer;
+    if (style === "satellite" && !this.googleTiles) {
+      if (!GOOGLE_KEY) {
+        banner("Satellite 3D needs VITE_GOOGLE_MAPS_API_KEY in viewer/.env.");
+        style = "clean";
+      } else {
+        try {
+          this.googleTiles = await Cesium.createGooglePhotorealistic3DTileset({ key: GOOGLE_KEY });
+          v.scene.primitives.add(this.googleTiles);
+        } catch (e) {
+          banner(`Google Photorealistic 3D Tiles failed to load (${googleFailure(e)}). Using the clean map.`);
+          style = "clean";
+        }
+      }
+    }
+    this.style = style;
+    localStorage.setItem(STYLE_KEY, style);
+    $<HTMLSelectElement>("mapStyle").value = style;
+    v.imageryLayers.removeAll();
+    if (style !== "satellite") v.imageryLayers.add(basemap(style));
+    if (this.googleTiles) this.googleTiles.show = style === "satellite";
+    v.scene.globe.show = style !== "satellite";
+    v.scene.globe.baseColor = Cesium.Color.fromCssColorString(style === "dark" ? "#1d2126" : "#eef0f2");
+    v.scene.backgroundColor = Cesium.Color.fromCssColorString(style === "dark" ? "#0e1013" : "#dfe6ee");
+    document.body.dataset.mapStyle = style;
+    if (style === "satellite") banner(null);
+    this.applyStyleToCorridor();
+  }
+
+  private applyStyleToCorridor(): void {
+    const c = this.corridor;
+    if (!c) return;
+    c.setGoogleTiles(this.google);
+    c.setDisplayUp(this.google ? 0 : 0.3 - c.roadEllipsoidHeight());
+  }
+
   async init(): Promise<void> {
     let entries: CorridorIndexEntry[] = [];
     try {
@@ -164,6 +223,7 @@ class App {
       const corridor = new Corridor(this.viewer, manifest, manifestUrl, this.google);
       await corridor.mount();
       this.corridor = corridor;
+      this.applyStyleToCorridor();
       await this.mountOverlays(corridor, manifestUrl);
       this.setupGizmo(corridor);
       const scrub = $<HTMLInputElement>("scrubber");
@@ -234,7 +294,10 @@ class App {
         probes.push({ carto: Cesium.Cartographic.fromCartesian(c.toWorld(q)), road });
       }
     }
-    if (!this.google) return c.calibration.up_m - median(probes.map((p) => p.road)); // flat globe at h=0
+    if (!this.google) {
+      banner("Snap to ground needs the Satellite 3D map style (it matches the Google ground).");
+      return null;
+    }
     const sampled = await this.viewer.scene.sampleHeightMostDetailed(probes.map((p) => p.carto.clone()), c.splatTilesets());
     const diffs = sampled.map((k, i) => (k?.height ?? NaN) - probes[i].road).filter(Number.isFinite);
     if (diffs.length < 4) return null;
@@ -367,10 +430,8 @@ class App {
       else if (!this.controller.inStreet && this.nav.active) this.nav.detach();
     }
     c.setSplatOpacity(out.splatOpacity, out.splatVisible);
-    c.setClipEnabled(out.googleTilesClipEnabled && !!this.google);
+    c.setClipEnabled(out.googleTilesClipEnabled);
     c.setRibbonVisible(!this.nav.active);
-    // Fallback mode: the flat globe would z-fight with the road splats at street level.
-    if (!this.google) this.viewer.scene.globe.show = !this.nav.active && !this.fly;
 
     const street = this.nav.active;
     $<HTMLButtonElement>("exitStreet").disabled = !street;
@@ -402,7 +463,9 @@ class App {
   }
 }
 
-const { viewer, google } = await createViewer();
-const app = new App(viewer, google);
+const viewer = createViewer();
+const app = new App(viewer);
+const saved = localStorage.getItem(STYLE_KEY) as MapStyle | null;
+await app.setStyle(saved && ["clean", "dark", "satellite", "osm"].includes(saved) ? saved : "clean");
 await app.init();
 (window as unknown as { app: App }).app = app;
