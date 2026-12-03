@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Jakarta 3DGS Street View</title>
+  </head>
+  <body>
+    <div id="cesiumContainer"></div>
+    <div id="ui">
+      <div class="panel toolbar">
+        <select id="corridorSelect" title="A/B corridor switcher"></select>
+        <button id="enterStreet">Enter Street View</button>
+        <button id="exitStreet" disabled>Exit Street View (Esc)</button>
+        <button id="freeRoam" disabled>Free Roam (G)</button>
+        <button id="calib">Calibrate (C)</button>
+        <button id="copyMetrics" title="Copy viewer metrics for reports/viewer_metrics.json">Copy metrics</button>
+      </div>
+      <div class="panel scrubber hidden" id="scrubberPanel">
+        <input id="scrubber" type="range" min="0" max="1" step="0.1" value="0" />
+        <span class="help">W/S or ↑/↓ drive · drag to look · ←/→ turn · Shift = fast</span>
+      </div>
+      <div id="banner" class="panel banner hidden"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

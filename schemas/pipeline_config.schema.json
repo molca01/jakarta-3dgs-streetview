@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Jakarta 3DGS Pipeline Configuration",
+  "type": "object",
+  "required": [
+    "corridor_id",
+    "input",
+    "extraction",
+    "masking",
+    "sfm",
+    "training",
+    "export"
+  ],
+  "properties": {
+    "corridor_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]+$"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "input": {
+      "type": "object",
+      "required": [
+        "video_path",
+        "camera_type"
+      ],
+      "properties": {
+        "video_path": {
+          "type": "string"
+        },
+        "camera_type": {
+          "type": "string",
+          "enum": [
+            "regular",
+            "equirectangular_360"
+          ]
+        },
+        "start_sec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "duration_sec": {
+          "type": "number",
+          "minimum": 5
+        },
+        "gps_source": {
+          "type": "string",
+          "enum": [
+            "embedded",
+            "gpx",
+            "manual_anchors"
+          ]
+        },
+        "gps_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gps_time_offset_sec": {
+          "type": "number",
+          "default": 0.0
+        },
+        "letterbox_crop": {
+          "description": "Strip black bars around the picture: 'auto' detects them, 'none' keeps the full frame, or [top, bottom, left, right] in pixels",
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "auto",
+                "none"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 4,
+              "maxItems": 4
+            }
+          ],
+          "default": "auto"
+        }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "description": "External executables; each also reads an env var (COLMAP_BIN, GLOMAP_BIN, BRUSH_BIN, EXIFTOOL_BIN)",
+      "properties": {
+        "colmap_bin": {
+          "type": "string",
+          "default": "colmap"
+        },
+        "glomap_bin": {
+          "type": "string",
+          "default": "glomap"
+        },
+        "brush_bin": {
+          "type": "string",
+          "default": "brush"
+        },
+        "exiftool_bin": {
+          "type": "string",
+          "default": "exiftool"
+        }
+      }
+    },
+    "extraction": {
+      "type": "object",
+      "properties": {
+        "candidate_fps": {
+          "type": "number",
+          "default": 4.0
+        },
+        "target_window_sec": {
+          "type": "number",
+          "default": 0.5
+        },
+        "min_optical_flow_px": {
+          "type": "number",
+          "default": 2.0
+        },
+        "max_long_edge_px": {
+          "type": "integer",
+          "default": 1600
+        },
+        "max_gap_sec": {
+          "type": "number",
+          "minimum": 0,
+          "default": 1.0,
+          "description": "Keep a frame at least this often even when optical flow says the camera is stationary (0 = off)"
+        }
+      }
+    },
+    "rig_360": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "num_horizontal_views": {
+          "type": "integer",
+          "default": 8
+        },
+        "hfov_deg": {
+          "type": "number",
+          "default": 90.0
+        },
+        "pitch_deg": {
+          "type": "number",
+          "default": 5.0
+        },
+        "include_upward_views": {
+          "type": "boolean",
+          "default": false
+        },
+        "crop_size_px": {
+          "type": "integer",
+          "default": 1024
+        }
+      }
+    },
+    "masking": {
+      "type": "object",
+      "properties": {
+        "dynamic_model": {
+          "type": "string",
+          "default": "yolo11m-seg.pt"
+        },
+        "dynamic_classes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mask_sky": {
+          "type": "boolean",
+          "default": true
+        },
+        "dilation_px": {
+          "type": "integer",
+          "default": 10
+        },
+        "ego_vehicle_bottom_crop_ratio": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 0.4
+        },
+        "ego_mask_polygons": {
+          "description": "Static ego-vehicle polygons in normalized [x, y] image coords (0..1), e.g. motorcycle handlebar",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "minItems": 3
+          },
+          "default": []
+        },
+        "sky_model": {
+          "type": "string",
+          "default": "nvidia/segformer-b2-finetuned-ade-512-512"
+        },
+        "device": {
+          "type": "string",
+          "default": "auto"
+        },
+        "ego_below_elevation_deg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null,
+          "minimum": -90,
+          "maximum": 0,
+          "description": "360 rigs: ignore every pixel whose ray points below this elevation (car roof/hood)"
+        }
+      }
+    },
+    "sfm": {
+      "type": "object",
+      "properties": {
+        "matcher": {
+          "type": "string",
+          "enum": [
+            "sequential",
+            "rig_custom",
+            "vocab_tree"
+          ]
+        },
+        "max_features": {
+          "type": "integer",
+          "default": 8192
+        },
+        "use_glomap": {
+          "type": "boolean",
+          "default": false
+        },
+        "gps_robust_max_error_m": {
+          "type": "number",
+          "default": 3.0
+        },
+        "vocab_tree_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "training": {
+      "type": "object",
+      "properties": {
+        "backend": {
+          "type": "string",
+          "enum": [
+            "gsplat",
+            "splatfacto",
+            "brush"
+          ],
+          "default": "gsplat"
+        },
+        "chunk_length_m": {
+          "type": "number",
+          "default": 150.0
+        },
+        "chunk_overlap_m": {
+          "type": "number",
+          "default": 25.0
+        },
+        "iterations": {
+          "type": "integer",
+          "default": 15000
+        },
+        "max_gaussians_per_chunk": {
+          "type": "integer",
+          "default": 1500000
+        },
+        "appearance_embedding": {
+          "type": "boolean",
+          "default": true
+        },
+        "sh_degree": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "default": 3
+        },
+        "holdout_every": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 10
+        },
+        "brush_extra_args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        }
+      }
+    },
+    "export": {
+      "type": "object",
+      "properties": {
+        "output_dir": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "3dtiles_spz",
+            "spz",
+            "ply"
+          ]
+        },
+        "export_sh_degree": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "default": 2
+        },
+        "corridor_clip_half_width_m": {
+          "type": "number",
+          "default": 18.0
+        },
+        "prune_min_opacity": {
+          "type": "number",
+          "default": 0.05
+        },
+        "prune_max_scale_m": {
+          "type": "number",
+          "default": 5.0
+        },
+        "camera_height_m": {
+          "type": "number",
+          "default": 1.5,
+          "minimum": 0,
+          "description": "Camera height above the road; subtracted so trajectory_enu runs along the road surface"
+        }
+      }
+    }
+  }
+}

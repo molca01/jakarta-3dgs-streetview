@@ -1,0 +1,32 @@
+# Raw video and pipeline working data (large, reproducible)
+data/raw/*
+!data/raw/.gitkeep
+work/
+reports/*.json
+
+# Generated corridor assets (served by the viewer)
+viewer/public/corridors/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+*.pt
+
+# Node
+node_modules/
+viewer/dist/
+
+# Secrets
+.env
+.env.local
+viewer/.env
+viewer/.env.local
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

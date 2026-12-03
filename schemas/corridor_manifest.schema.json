@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Corridor Manifest Contract (Pipeline -> Web Viewer)",
+  "type": "object",
+  "required": [
+    "corridor_id",
+    "camera_type",
+    "anchor_wgs84",
+    "calibration_offset",
+    "chunks",
+    "trajectory_enu",
+    "clipping_polygon_wgs84",
+    "transition"
+  ],
+  "properties": {
+    "corridor_id": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "camera_type": {
+      "type": "string",
+      "enum": [
+        "regular",
+        "equirectangular_360"
+      ]
+    },
+    "created_at_iso": {
+      "type": "string"
+    },
+    "anchor_wgs84": {
+      "type": "object",
+      "required": [
+        "lat",
+        "lon",
+        "alt_m"
+      ],
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lon": {
+          "type": "number"
+        },
+        "alt_m": {
+          "type": "number"
+        }
+      }
+    },
+    "calibration_offset": {
+      "type": "object",
+      "description": "Manual fine-tuning applied on top of GPS ENU anchor in the viewer",
+      "properties": {
+        "east_m": {
+          "type": "number",
+          "default": 0.0
+        },
+        "north_m": {
+          "type": "number",
+          "default": 0.0
+        },
+        "up_m": {
+          "type": "number",
+          "default": 0.0
+        },
+        "heading_deg": {
+          "type": "number",
+          "default": 0.0
+        },
+        "pitch_deg": {
+          "type": "number",
+          "default": 0.0
+        },
+        "roll_deg": {
+          "type": "number",
+          "default": 0.0
+        },
+        "scale": {
+          "type": "number",
+          "default": 1.0
+        }
+      }
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "chunk_id",
+          "tileset_url",
+          "splat_count",
+          "bbox_enu"
+        ],
+        "properties": {
+          "chunk_id": {
+            "type": "string"
+          },
+          "tileset_url": {
+            "type": "string"
+          },
+          "splat_count": {
+            "type": "integer"
+          },
+          "bbox_enu": {
+            "type": "object",
+            "properties": {
+              "min": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "max": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            }
+          }
+        }
+      }
+    },
+    "trajectory_enu": {
+      "type": "array",
+      "description": "Ordered driving waypoints in local ENU meters for Rail Drive mode",
+      "items": {
+        "type": "object",
+        "required": [
+          "s_m",
+          "pos",
+          "forward"
+        ],
+        "properties": {
+          "s_m": {
+            "type": "number"
+          },
+          "pos": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "forward": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        }
+      }
+    },
+    "clipping_polygon_wgs84": {
+      "type": "array",
+      "description": "Closed polygon of [lon, lat] pairs to carve out coarse Google 3D Tiles",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "transition": {
+      "type": "object",
+      "properties": {
+        "fade_start_altitude_m": {
+          "type": "number",
+          "default": 120.0
+        },
+        "fade_end_altitude_m": {
+          "type": "number",
+          "default": 35.0
+        },
+        "clip_activate_altitude_m": {
+          "type": "number",
+          "default": 45.0
+        },
+        "street_eye_height_m": {
+          "type": "number",
+          "default": 1.8
+        },
+        "free_roam_lateral_limit_m": {
+          "type": "number",
+          "default": 8.0
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "colmap_registration_rate": {
+          "type": "number"
+        },
+        "gps_alignment_rmse_m": {
+          "type": "number"
+        },
+        "val_psnr_db": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

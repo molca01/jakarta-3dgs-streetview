@@ -1,0 +1,56 @@
+corridor_id: jakarta_360_test
+display_name: "Jakarta Track B (360° Street View)"
+
+input:
+  video_path: "data/raw/jakarta_360.mp4"
+  camera_type: "equirectangular_360"
+  start_sec: 70.0                 # 1:10, toll gate exit -> under the overpass -> toll road
+  duration_sec: 45.0
+  gps_source: "manual_anchors"    # YouTube download: no embedded GPS
+  gps_file: "data/anchors/jakarta_360.json"
+  letterbox_crop: "auto"          # 1920x960 equirect inside a 1080p frame
+  gps_time_offset_sec: 0.0
+
+extraction:
+  candidate_fps: 3.0
+  target_window_sec: 0.5
+  min_optical_flow_px: 1.0             # equirect: distant highway scenery moves little
+  max_gap_sec: 0.67
+  max_long_edge_px: 5760          # preserve equirectangular resolution before slicing
+
+rig_360:
+  enabled: true
+  num_horizontal_views: 8
+  hfov_deg: 90.0
+  pitch_deg: 5.0
+  include_upward_views: false
+  crop_size_px: 1024
+
+masking:
+  dynamic_model: "yolo11m-seg.pt"
+  dynamic_classes: ["person", "bicycle", "car", "motorcycle", "bus", "truck"]
+  mask_sky: true
+  dilation_px: 10
+  ego_vehicle_bottom_crop_ratio: 0.0
+  ego_below_elevation_deg: -10.0        # reflective car roof fills the lower hemisphere
+
+sfm:
+  matcher: "rig_custom"           # explicit intra-rig + temporal pair list
+  max_features: 8192
+  use_glomap: false
+  gps_robust_max_error_m: 3.0
+
+training:
+  backend: "gsplat"
+  chunk_length_m: 150.0
+  chunk_overlap_m: 25.0
+  iterations: 20000
+  max_gaussians_per_chunk: 1500000
+  appearance_embedding: true
+
+export:
+  output_dir: "viewer/public/corridors/jakarta_360_test"
+  format: "3dtiles_spz"
+  export_sh_degree: 2
+  corridor_clip_half_width_m: 20.0
+  camera_height_m: 2.0                  # roof-mounted 360 camera

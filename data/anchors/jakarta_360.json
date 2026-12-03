@@ -1,0 +1,7 @@
+{
+  "_help": "Track B has no GPS. Scrub the clip (video seconds 70-115), find >=2 recognisable spots (toll gate, overpass), drop a pin in Google Maps and copy lat/lon. t_sec is the video timestamp in seconds. alt_m is optional.",
+  "anchors": [
+    {"t_sec": 70.0, "lat": null, "lon": null},
+    {"t_sec": 115.0, "lat": null, "lon": null}
+  ]
+}

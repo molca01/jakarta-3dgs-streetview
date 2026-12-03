@@ -1,0 +1,233 @@
+/**
+ * One mounted corridor: 3DGS chunk tilesets at the calibrated ENU->ECEF frame,
+ * the glowing drive-path ribbon, and the clipping polygon carved into the
+ * Google Photorealistic 3D Tiles.
+ */
+import * as Cesium from "cesium";
+import {
+  corridorFrame, ecefToGeodetic, geodeticToEcef, transformPoint, type CorridorFrame,
+} from "./enu";
+import {
+  DEFAULT_CALIBRATION, DEFAULT_TRANSITION, type CalibrationOffset, type CorridorManifest,
+  type TransitionSettings, type Vec3,
+} from "./manifest";
+import { Trajectory, bufferPath } from "./trajectory";
+
+const OPACITY_SHADER = `
+void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) {
+  material.alpha *= u_opacity;
+}`;
+
+interface MountedChunk {
+  id: string;
+  tileset: Cesium.Cesium3DTileset;
+  shader: Cesium.CustomShader;
+  splatCount: number;
+  sRange: [number, number];
+}
+
+export class Corridor {
+  readonly trajectory: Trajectory;
+  readonly transition: TransitionSettings;
+  calibration: CalibrationOffset;
+  frame: CorridorFrame;
+  clipMarginM: number | null = null; // null = use the pipeline's polygon
+  private chunks: MountedChunk[] = [];
+  private ribbon?: Cesium.Entity;
+  private clipEnabled = false;
+  private opacity = 0;
+
+  constructor(
+    private readonly viewer: Cesium.Viewer,
+    readonly manifest: CorridorManifest,
+    private readonly baseUrl: string,
+    private readonly googleTiles: Cesium.Cesium3DTileset | undefined,
+  ) {
+    this.trajectory = new Trajectory(manifest.trajectory_enu);
+    this.transition = { ...DEFAULT_TRANSITION, ...manifest.transition };
+    this.calibration = { ...DEFAULT_CALIBRATION, ...manifest.calibration_offset, ...this.storedCalibration() };
+    this.frame = corridorFrame(manifest.anchor_wgs84, this.calibration);
+  }
+
+  get id(): string {
+    return this.manifest.corridor_id;
+  }
+
+  async mount(): Promise<void> {
+    for (const ch of this.manifest.chunks) {
+      const url = new URL(ch.tileset_url, new URL(this.baseUrl, window.location.href)).href;
+      const shader = new Cesium.CustomShader({
+        uniforms: { u_opacity: { type: Cesium.UniformType.FLOAT, value: 0 } },
+        fragmentShaderText: OPACITY_SHADER,
+      });
+      const tileset = await Cesium.Cesium3DTileset.fromUrl(url);
+      tileset.customShader = shader;
+      tileset.show = false;
+      this.viewer.scene.primitives.add(tileset);
+      this.chunks.push({
+        id: ch.chunk_id, tileset, shader, splatCount: ch.splat_count,
+        sRange: ch.s_range_m ?? [0, this.trajectory.length],
+      });
+    }
+    this.applyCalibration();
+  }
+
+  destroy(): void {
+    for (const c of this.chunks) this.viewer.scene.primitives.remove(c.tileset);
+    this.chunks = [];
+    if (this.ribbon) this.viewer.entities.remove(this.ribbon);
+    if (this.googleTiles) this.googleTiles.clippingPolygons = new Cesium.ClippingPolygonCollection();
+  }
+
+  // --- frames ---------------------------------------------------------------
+
+  toWorld(p: Vec3): Cesium.Cartesian3 {
+    const w = transformPoint(this.frame.worldFromLocal, p);
+    return new Cesium.Cartesian3(w[0], w[1], w[2]);
+  }
+
+  toLocal(c: Cesium.Cartesian3): Vec3 {
+    return transformPoint(this.frame.localFromWorld, [c.x, c.y, c.z]);
+  }
+
+  setCalibration(c: CalibrationOffset): void {
+    this.calibration = { ...c };
+    this.frame = corridorFrame(this.manifest.anchor_wgs84, this.calibration);
+    localStorage.setItem(this.storageKey, JSON.stringify(this.calibration));
+    this.applyCalibration();
+  }
+
+  resetCalibration(): void {
+    localStorage.removeItem(this.storageKey);
+    this.setCalibration({ ...DEFAULT_CALIBRATION, ...this.manifest.calibration_offset });
+    localStorage.removeItem(this.storageKey);
+  }
+
+  private get storageKey(): string {
+    return `calibration:${this.manifest.corridor_id}`;
+  }
+
+  private storedCalibration(): Partial<CalibrationOffset> {
+    try {
+      return JSON.parse(localStorage.getItem(this.storageKey) ?? "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  private applyCalibration(): void {
+    const m = Cesium.Matrix4.fromArray(this.frame.tilesetModelMatrix);
+    for (const c of this.chunks) c.tileset.modelMatrix = m;
+    this.updateRibbon();
+    this.updateClipping();
+  }
+
+  // --- ribbon & clipping ----------------------------------------------------
+
+  private updateRibbon(): void {
+    const step = Math.max(1, Math.floor(this.trajectory.points.length / 400));
+    const positions = this.trajectory.points
+      .filter((_, i) => i % step === 0 || i === this.trajectory.points.length - 1)
+      .map((p) => this.toWorld([p.pos[0], p.pos[1], p.pos[2] + 0.4]));
+    if (!this.ribbon) {
+      this.ribbon = this.viewer.entities.add({
+        id: `ribbon:${this.id}`,
+        polyline: {
+          positions,
+          width: 14,
+          material: new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.25, color: Cesium.Color.CYAN }),
+          depthFailMaterial: new Cesium.PolylineGlowMaterialProperty({
+            glowPower: 0.25, color: Cesium.Color.CYAN.withAlpha(0.45),
+          }),
+        },
+      });
+    } else if (this.ribbon.polyline) {
+      this.ribbon.polyline.positions = new Cesium.ConstantProperty(positions);
+    }
+  }
+
+  setRibbonVisible(v: boolean): void {
+    if (this.ribbon) this.ribbon.show = v;
+  }
+
+  isRibbon(picked: unknown): boolean {
+    const id = (picked as { id?: Cesium.Entity } | undefined)?.id;
+    return id === this.ribbon;
+  }
+
+  /** Clipping ring in world space: the pipeline's polygon re-projected through calibration, or re-buffered. */
+  clippingRingWorld(): Cesium.Cartesian3[] {
+    const a = this.manifest.anchor_wgs84;
+    let localRing: Vec3[];
+    if (this.clipMarginM === null && this.manifest.clipping_polygon_wgs84.length >= 4) {
+      // lon/lat -> uncalibrated ENU via the anchor frame; heights don't matter for clipping
+      const inv = corridorFrame(a, DEFAULT_CALIBRATION).localFromWorld;
+      localRing = this.manifest.clipping_polygon_wgs84.map(([lon, lat]) =>
+        transformPoint(inv, geodeticToEcef(lat, lon, a.alt_m)));
+      // calibration applies in the corridor frame, so go through worldFromLocal below
+    } else {
+      localRing = bufferPath(this.trajectory, this.clipMarginM ?? 18).map(([e, n]) => [e, n, 0] as Vec3);
+    }
+    return localRing.map((p) => {
+      const w = transformPoint(this.frame.worldFromLocal, p);
+      const [lat, lon] = ecefToGeodetic(w);
+      return Cesium.Cartesian3.fromDegrees(lon, lat, 0);
+    });
+  }
+
+  private updateClipping(): void {
+    if (!this.googleTiles) return;
+    const ring = this.clippingRingWorld();
+    ring.pop(); // ClippingPolygon rings are implicitly closed
+    this.googleTiles.clippingPolygons = new Cesium.ClippingPolygonCollection({
+      polygons: [new Cesium.ClippingPolygon({ positions: ring })],
+      enabled: this.clipEnabled,
+    });
+  }
+
+  setClipMargin(m: number | null): void {
+    this.clipMarginM = m;
+    this.updateClipping();
+  }
+
+  setClipEnabled(on: boolean): void {
+    this.clipEnabled = on;
+    if (this.googleTiles?.clippingPolygons) this.googleTiles.clippingPolygons.enabled = on;
+  }
+
+  get clipping(): boolean {
+    return this.clipEnabled;
+  }
+
+  // --- splats ---------------------------------------------------------------
+
+  setSplatOpacity(opacity: number, visible: boolean): void {
+    this.opacity = opacity;
+    for (const c of this.chunks) {
+      c.tileset.show = visible;
+      c.shader.setUniform("u_opacity", opacity);
+    }
+  }
+
+  get splatOpacity(): number {
+    return this.opacity;
+  }
+
+  /** Chunks whose span is within `radius` of arc length s (all when s is undefined). */
+  activeChunks(s?: number, radius = 60): MountedChunk[] {
+    return this.chunks.filter((c) => s === undefined || (s >= c.sRange[0] - radius && s <= c.sRange[1] + radius));
+  }
+
+  loadedSplats(): number {
+    return this.chunks.filter((c) => c.tileset.show && c.tileset.tilesLoaded).reduce((n, c) => n + c.splatCount, 0);
+  }
+
+  splatTilesets(): Cesium.Cesium3DTileset[] {
+    return this.chunks.map((c) => c.tileset);
+  }
+
+  /** Bounding sphere of the drive path in world space (for overview flights). */
+  boundingSphere(): Cesium.BoundingSphere {
+    return Cesium.BoundingSphere.fromPoints(this.trajectory.points.map((p) => this.toWorld(p.pos)));
+  }
+}
