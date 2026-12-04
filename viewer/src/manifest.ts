@@ -46,6 +46,8 @@ export interface CorridorManifest {
   chunks: ManifestChunk[];
   trajectory_enu: TrajectoryPoint[];
   clipping_polygon_wgs84: [number, number][];
+  /** Measured road-surface edges, corridor-local ENU at road level (pipeline ground-seed pass). */
+  road_surface?: { left: Vec3[]; right: Vec3[] };
   transition: Partial<TransitionSettings>;
   metrics?: Record<string, number | string | boolean | null>;
   /** relative URLs of optional semantic layers */

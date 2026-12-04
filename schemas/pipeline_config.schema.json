@@ -405,6 +405,11 @@
           "default": true,
           "description": "fetch OSM roads/signals/crossings (Overpass) into overlays/roads.geojson; needs network"
         },
+        "road_profile": {
+          "type": "boolean",
+          "default": true,
+          "description": "measure the road-surface edges from colour-consistent road-level points (as ground seeding) and write manifest.road_surface; the viewer's asphalt fill and tile clipping follow it"
+        },
         "building_overlay": {
           "type": "boolean",
           "default": true,

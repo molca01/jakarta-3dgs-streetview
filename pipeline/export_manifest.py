@@ -109,6 +109,15 @@ def export_manifest(cfg: dict, wd: WorkDirs) -> dict:
             "gps_source": stats.get("gps_source"),
         },
     }
+    gs = {"enabled": True, "spacing_m": 0.25, "half_width_m": 8.0, "max_view_dist_m": 30.0,
+          **cfg.get("training", {}).get("ground_seed", {})}
+    if gs["enabled"] and ex.get("road_profile", True) and (wd.colmap / "aligned").exists():
+        # the viewer's asphalt fill follows the real road edges (bridges, ramps) instead of a fixed width
+        from .colmap_io import read_model_txt
+        from .ground_seed import road_profile
+        centers = np.array([p["pos"] for p in read_json(wd.colmap / "trajectory_enu.json")])
+        manifest["road_surface"] = road_profile(read_model_txt(wd.colmap / "aligned"), centers, wd.images,
+                                                wd.masks, gs, float(ex["camera_height_m"]))
     old = out / "corridor_manifest.json"
     if old.exists():  # keep overlays already fetched, as long as their files are still there
         kept = {k: v for k, v in read_json(old).get("overlays", {}).items() if (out / v).exists()}

@@ -47,15 +47,98 @@ def parse_cameras(text: str) -> dict[int, tuple[np.ndarray, np.ndarray, int, int
     return out
 
 
-def road_grid(centers: np.ndarray, camera_height: float, half_width: float, spacing: float) -> np.ndarray:
-    """Road-level grid: the drive path dropped by camera_height, extended sideways ±half_width."""
+def _grid_axes(centers: np.ndarray, camera_height: float, half_width: float, spacing: float):
+    """(road line, unit right-hand side vectors, lateral offsets) of the road-level grid."""
     line = resample_polyline(smooth_polyline(centers, 5), spacing)
     fwd = forward_vectors(line)
     side = np.column_stack([fwd[:, 1], -fwd[:, 0], np.zeros(len(fwd))])
     side /= np.linalg.norm(side, axis=1, keepdims=True).clip(1e-9)
     road = line - np.array([0, 0, camera_height])
     offs = np.arange(-half_width, half_width + 1e-6, spacing)
+    return road, side, offs
+
+
+def road_grid(centers: np.ndarray, camera_height: float, half_width: float, spacing: float) -> np.ndarray:
+    """Road-level grid: the drive path dropped by camera_height, extended sideways ±half_width."""
+    road, side, offs = _grid_axes(centers, camera_height, half_width, spacing)
     return (road[:, None, :] + offs[None, :, None] * side[:, None, :]).reshape(-1, 3)
+
+
+def surface_extent(ok: np.ndarray, offs: np.ndarray, max_gap: int = 4, min_half: float = 2.0,
+                   smooth_rows: int = 40) -> tuple[np.ndarray, np.ndarray]:
+    """Per grid row, how far the colour-consistent road surface reaches right (+) and left (-).
+
+    Grows outward from the centre column through gaps of up to `max_gap` cells; beyond a bridge
+    edge the grid hangs in the air, views disagree, and the run stops. A running median over
+    ±`smooth_rows` rows removes holes from cars and shadows."""
+    rows, cols = ok.shape
+    c0 = int(np.argmin(np.abs(offs)))
+    right, left = np.full(rows, min_half), np.full(rows, -min_half)
+    for r in range(rows):
+        for direction, out in ((1, right), (-1, left)):
+            last, gap, c = c0, 0, c0
+            while 0 <= c + direction < cols and gap <= max_gap:
+                c += direction
+                if ok[r, c]:
+                    last, gap = c, 0
+                else:
+                    gap += 1
+            out[r] = offs[last]
+    k = smooth_rows
+    med = lambda a: np.array([np.median(a[max(0, i - k): i + k + 1]) for i in range(rows)])
+    return np.maximum(med(right), min_half), np.minimum(med(left), -min_half)
+
+
+def barrier_extent(road: np.ndarray, side: np.ndarray, points: np.ndarray, half_width: float,
+                   along_win: float = 2.0, h_range: tuple[float, float] = (0.25, 2.0),
+                   min_lat: float = 1.5, min_pts: int = 3, smooth_rows: int = 40) -> tuple[np.ndarray, np.ndarray]:
+    """Per grid row, the nearest raised structure (guardrail, jersey barrier, curb wall, parapet) on each
+    side, from sparse SfM points 0.25-2 m above road level. Colour consistency alone can't see a
+    bridge edge: grey concrete and sky beyond it look alike from every view."""
+    from scipy.spatial import cKDTree
+    right, left = np.full(len(road), half_width), np.full(len(road), -half_width)
+    if len(points):
+        tree = cKDTree(road[:, :2])
+        d, row = tree.query(points[:, :2])
+        rel = points - road[row]
+        lat = np.einsum("ij,ij->i", rel, side[row])
+        h = rel[:, 2]
+        raised = (h > h_range[0]) & (h < h_range[1]) & (np.abs(lat) > min_lat) & (np.abs(lat) <= half_width) & (d <= half_width + 0.5)
+        win = max(1, int(round(along_win / max(np.median(np.linalg.norm(np.diff(road[:, :2], axis=0), axis=1)), 1e-6))))
+        for sgn, out in ((1, right), (-1, left)):
+            sel = raised & (np.sign(lat) == sgn)
+            rows_s, lat_s = row[sel], np.abs(lat[sel])
+            order = np.argsort(rows_s)
+            rows_s, lat_s = rows_s[order], lat_s[order]
+            for r in range(len(road)):
+                lo, hi = np.searchsorted(rows_s, [r - win, r + win + 1])
+                if hi - lo >= min_pts:
+                    out[r] = sgn * np.partition(lat_s[lo:hi], min_pts - 1)[min_pts - 1]
+    k = smooth_rows
+    med = lambda a: np.array([np.median(a[max(0, i - k): i + k + 1]) for i in range(len(a))])
+    return med(right), med(left)
+
+
+def road_profile(model: Model, centers: np.ndarray, images_dir: Path, masks_dir: Path, gcfg: dict,
+                 camera_height: float, every_m: float = 2.0) -> dict:
+    """Road-surface strip edges (corridor ENU, road level) sampled every `every_m` metres:
+    the colour-consistent surface, cut at the first raised barrier."""
+    spacing = float(gcfg["spacing_m"])
+    half = float(gcfg["half_width_m"])
+    road, side, offs = _grid_axes(centers, camera_height, half, spacing)
+    pts = (road[:, None, :] + offs[None, :, None] * side[:, None, :]).reshape(-1, 3)
+    ok, _ = color_points(model, images_dir, masks_dir, pts, max_dist=float(gcfg["max_view_dist_m"]))
+    right, left = surface_extent(ok.reshape(len(road), len(offs)), offs)
+    b_right, b_left = barrier_extent(road, side, np.asarray(model.points_xyz, float), half)
+    right = np.maximum(np.minimum(right, b_right - 0.2), 2.0)
+    left = np.minimum(np.maximum(left, b_left + 0.2), -2.0)
+    step = max(1, int(round(every_m / spacing)))
+    idx = np.unique(np.r_[np.arange(0, len(road), step), len(road) - 1])
+    r_pts = road[idx] + right[idx, None] * side[idx]
+    l_pts = road[idx] + left[idx, None] * side[idx]
+    log(STAGE, f"road profile: width median {np.median(right - left):.1f} m "
+               f"(min {np.min(right - left):.1f}, max {np.max(right - left):.1f})")
+    return {"left": np.round(l_pts, 3).tolist(), "right": np.round(r_pts, 3).tolist()}
 
 
 def color_points(model: Model, images_dir: Path, masks_dir: Path, pts: np.ndarray,

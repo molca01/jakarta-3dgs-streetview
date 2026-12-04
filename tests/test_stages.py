@@ -241,3 +241,28 @@ def test_ground_seed_grid_and_colours(tmp_path):
     ok, rgb = color_points(m, tmp_path, tmp_path, pts)
     assert ok.tolist() == [True, False, False]
     assert abs(int(rgb[0, 0]) - 200) <= 3 and rgb[0, 1] < 5  # JPEG red, RGB order
+
+
+def test_surface_extent_stops_at_bridge_edge():
+    import numpy as np
+    from pipeline.ground_seed import surface_extent
+    offs = np.arange(-8, 8.01, 0.25)
+    ok = np.zeros((30, len(offs)), bool)
+    ok[:, (offs >= -3.0) & (offs <= 4.0)] = True     # deck: 3 m left, 4 m right
+    ok[:, (offs >= 6.5)] = True                       # ground far below, colour-consistent by chance
+    ok[10, (offs > 0.5) & (offs < 1.25)] = False      # a car: short gap, bridged
+    right, left = surface_extent(ok, offs, smooth_rows=3)
+    assert np.allclose(right, 4.0) and np.allclose(left, -3.0)
+
+
+def test_barrier_extent_finds_guardrail():
+    import numpy as np
+    from pipeline.ground_seed import barrier_extent
+    road = np.column_stack([np.zeros(80), -np.arange(80) * 0.25, np.zeros(80)])   # heading south
+    side = np.tile([-1.0, 0.0, 0.0], (80, 1))                                     # right of travel = west
+    rng = np.random.default_rng(0)
+    rail = np.column_stack([np.full(200, -4.2), -rng.uniform(0, 20, 200), rng.uniform(0.4, 1.0, 200)])   # 4.2 m right
+    wall = np.column_stack([np.full(200, 3.1), -rng.uniform(0, 20, 200), rng.uniform(0.4, 1.0, 200)])    # 3.1 m left
+    asphalt = np.column_stack([rng.uniform(-3, 3, 300), -rng.uniform(0, 20, 300), rng.normal(0, 0.03, 300)])
+    right, left = barrier_extent(road, side, np.vstack([rail, wall, asphalt]), 8.0, smooth_rows=3)
+    assert np.allclose(right, 4.2, atol=0.05) and np.allclose(left, -3.1, atol=0.05)

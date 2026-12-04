@@ -36,6 +36,7 @@ export class Corridor {
   private chunks: MountedChunk[] = [];
   private ribbon?: Cesium.Entity;
   private underlay?: Cesium.Entity;
+  private underlayPrim?: Cesium.Primitive;
   private clipEnabled = false;
   private opacity = 0;
   private frameListeners = new Set<() => void>();
@@ -107,6 +108,7 @@ export class Corridor {
     this.chunks = [];
     if (this.ribbon) this.viewer.entities.remove(this.ribbon);
     if (this.underlay) this.viewer.entities.remove(this.underlay);
+    if (this.underlayPrim) this.viewer.scene.primitives.remove(this.underlayPrim);
     if (this.googleTiles) this.googleTiles.clippingPolygons = new Cesium.ClippingPolygonCollection();
   }
 
@@ -200,6 +202,11 @@ export class Corridor {
   private clippingRingLocal(): Vec3[] {
     const a = this.manifest.anchor_wgs84;
     let localRing: Vec3[];
+    const rs = this.manifest.road_surface;
+    if (this.clipMarginM === null && rs && rs.left.length >= 2) {
+      // follow the measured road edges: a fixed-width cut would also remove a bridge's surroundings
+      return [...rs.left, ...[...rs.right].reverse(), rs.left[0]].map(([e, n]) => [e, n, 0] as Vec3);
+    }
     if (this.clipMarginM === null && this.manifest.clipping_polygon_wgs84.length >= 4) {
       // lon/lat -> uncalibrated ENU via the anchor frame; heights don't matter for clipping
       const inv = corridorFrame(a, DEFAULT_CALIBRATION).localFromWorld;
@@ -225,7 +232,56 @@ export class Corridor {
    * Opaque asphalt under the splats, filling exactly the hole cut in the Google mesh, so
    * wherever the splats are thin you see road instead of empty space.
    */
+  /**
+   * Asphalt strip between the measured road edges, triangulated pair-by-pair along the path so it
+   * follows slopes (a single polygon over a long ramp cuts through the road), 4 cm under the surface.
+   */
+  private updateUnderlayStrip(rs: { left: Vec3[]; right: Vec3[] }): void {
+    const n = Math.min(rs.left.length, rs.right.length);
+    const pos = new Float64Array(n * 6), nrm = new Float32Array(n * 6), st = new Float32Array(n * 4);
+    const idx: number[] = [];
+    let along = 0;
+    for (let i = 0; i < n; i++) {
+      const l = rs.left[i], r = rs.right[i];
+      if (i > 0) along += Math.hypot(l[0] - rs.left[i - 1][0], l[1] - rs.left[i - 1][1]);
+      const width = Math.hypot(r[0] - l[0], r[1] - l[1]);
+      [l, r].forEach((p, k) => {
+        const w = this.toWorld([p[0], p[1], p[2] - 0.04]);
+        const up = Cesium.Ellipsoid.WGS84.geodeticSurfaceNormal(w, new Cesium.Cartesian3());
+        pos.set([w.x, w.y, w.z], (2 * i + k) * 3);
+        nrm.set([up.x, up.y, up.z], (2 * i + k) * 3);
+        st.set([k ? width / 3 : 0, along / 3], (2 * i + k) * 2);
+      });
+      if (i < n - 1) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    }
+    const geometry = new Cesium.Geometry({
+      attributes: {
+        position: new Cesium.GeometryAttribute({ componentDatatype: Cesium.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: pos }),
+        normal: new Cesium.GeometryAttribute({ componentDatatype: Cesium.ComponentDatatype.FLOAT, componentsPerAttribute: 3, values: nrm }),
+        st: new Cesium.GeometryAttribute({ componentDatatype: Cesium.ComponentDatatype.FLOAT, componentsPerAttribute: 2, values: st }),
+      } as unknown as Cesium.GeometryAttributes,
+      indices: new Uint32Array(idx),
+      primitiveType: Cesium.PrimitiveType.TRIANGLES,
+      boundingSphere: Cesium.BoundingSphere.fromVertices(Array.from(pos)),
+    });
+    if (this.underlayPrim) this.viewer.scene.primitives.remove(this.underlayPrim);
+    this.underlayPrim = this.viewer.scene.primitives.add(new Cesium.Primitive({
+      geometryInstances: new Cesium.GeometryInstance({ geometry, id: `underlay:${this.id}` }),
+      appearance: new Cesium.MaterialAppearance({
+        material: Cesium.Material.fromType("Image", { image: asphaltTexture(), repeat: new Cesium.Cartesian2(1, 1) }),
+        materialSupport: Cesium.MaterialAppearance.MaterialSupport.TEXTURED,
+        faceForward: true, closed: false,
+      }),
+      asynchronous: false,
+    }));
+    this.underlayPrim!.show = this.clipEnabled;
+  }
+
   private updateUnderlay(): void {
+    if (this.manifest.road_surface && this.manifest.road_surface.left.length >= 2) {
+      this.updateUnderlayStrip(this.manifest.road_surface);
+      return;
+    }
     const ring = this.clippingRingLocal().map(([e, n]) => [e, n, surfaceZ(this.trajectory, [e, n, 0]) - 0.04] as Vec3);
     ring.pop();
     const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
@@ -265,6 +321,7 @@ export class Corridor {
   setClipEnabled(on: boolean): void {
     this.clipEnabled = on;
     if (this.underlay) this.underlay.show = on;
+    if (this.underlayPrim) this.underlayPrim.show = on;
     if (this.googleTiles?.clippingPolygons) this.googleTiles.clippingPolygons.enabled = on;
   }
 
