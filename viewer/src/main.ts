@@ -1,6 +1,7 @@
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import "./style.css";
 import * as Cesium from "cesium";
+import { BENCH_SPEED_MPS, summarize } from "./bench_stats";
 import { CalibrationGizmo } from "./calibration_gizmo";
 import { Corridor } from "./corridor";
 import { directionFromHeadingPitch, headingOf, transformPoint, transformVector } from "./enu";
@@ -405,6 +406,38 @@ class App {
       banner(text);
     }
     setTimeout(() => banner(null), 4000);
+  }
+
+  /**
+   * Street-drive benchmark, the same protocol as bench.html (PlayCanvas): rail camera from s=0 to the
+   * end at BENCH_SPEED_MPS after a 3 s warm-up. Overlays are hidden so only the splats and the map draw.
+   * Run from the console or a harness: `await app.bench()`.
+   */
+  async bench(): Promise<ReturnType<typeof summarize>> {
+    const c = this.corridor;
+    if (!c) throw new Error("no corridor");
+    for (const name of ["buildings", "roads", "flood", "sensors"] as const) this.overlays?.setVisible(name, false);
+    if (!this.nav.active) {
+      this.flyIn(0);
+      while (!this.nav.active) await new Promise((r) => setTimeout(r, 100));
+    }
+    this.nav.setMode("rail");
+    this.nav.s = 0;
+    await new Promise((r) => setTimeout(r, 3000));
+    const frames: number[] = [];
+    let last = performance.now();
+    await new Promise<void>((done) => {
+      const remove = this.viewer.scene.postRender.addEventListener(() => {
+        const now = performance.now();
+        frames.push(now - last);
+        last = now;
+        this.nav.s += (BENCH_SPEED_MPS * frames[frames.length - 1]) / 1000;
+        if (this.nav.s >= c.trajectory.length) { remove(); done(); }
+      });
+    });
+    const canvas = this.viewer.scene.canvas;
+    return summarize(frames, { engine: "cesium", device: "webgl2", width: canvas.width, height: canvas.height,
+                               splats: c.loadedSplats(), style: this.style });
   }
 
   // --- frame loop -------------------------------------------------------------

@@ -33,3 +33,6 @@ Thumbs.db
 
 # Brush (burn/wgpu) autotune cache, created in the working directory
 target/
+
+# Benchmark splats (scripts/bench_sog.py)
+viewer/public/bench/
