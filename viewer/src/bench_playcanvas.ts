@@ -65,7 +65,11 @@ async function main(): Promise<void> {
   opts.resourceHandlers = [pc.TextureHandler, pc.GSplatHandler];
   const app = new pc.AppBase(canvas);
   app.init(opts);
-  app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+  const size = Number(q.get("size") ?? 0);
+  if (size) {
+    canvas.style.width = canvas.style.height = `${size}px`;
+    app.setCanvasFillMode(pc.FILLMODE_NONE, size, size);
+  } else app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
   app.setCanvasResolution(pc.RESOLUTION_AUTO);
   window.addEventListener("resize", () => app.resizeCanvas());
   app.start();
@@ -90,6 +94,14 @@ async function main(): Promise<void> {
   app.root.addChild(splats);
 
   const info = `PlayCanvas ${pc.version} · ${device.deviceType} · ${canvas.width}×${canvas.height} · load ${(loadMs / 1000).toFixed(1)} s`;
+  // ?size=768&views=1: window.setView("px,py,pz,fx,fy,fz,ux,uy,uz", fovDeg) poses the camera in ENU (renders for scripts/difix_views.py)
+  (window as any).setView = (v: string, fov = 90) => {
+    const [px, py, pz, fx, fy, fz, ux, uy, uz] = v.split(",").map(Number);
+    cam.camera!.fov = fov;
+    cam.setPosition(toPc(px, py, pz));
+    cam.lookAt(toPc(px + fx, py + fy, pz + fz), toPc(ux, uy, uz));
+  };
+  if (q.has("views")) { hud.style.display = "none"; (window as any).__ready = true; return; }
   const still = q.has("s");
   place(cam, traj, Number(q.get("s") ?? 0), Number(q.get("lat") ?? 0), Number(q.get("yaw") ?? 0), Number(q.get("pitch") ?? -3));
   hud.textContent = info;
