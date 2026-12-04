@@ -57,6 +57,31 @@ export interface BuildingFeature {
 }
 
 /** Facade tint by height: near-white low-rise, towers a faint cool grey (reads well on clean and satellite maps). */
+/** Buildings closer than this to the drive path are hidden at street level. */
+export const NEAR_STREET_M = 30;
+
+/** Whether a footprint (local EN metres) comes within `d` of the path polyline, or contains part of it. */
+export function ringNearPath(ring: [number, number][], path: [number, number][], d: number): boolean {
+  const segDist = (p: [number, number], a: [number, number], b: [number, number]) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  };
+  const inside = (p: [number, number]) => {
+    let k = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
+      if ((ring[i][1] > p[1]) !== (ring[j][1] > p[1]) &&
+          p[0] < ((ring[j][0] - ring[i][0]) * (p[1] - ring[i][1])) / (ring[j][1] - ring[i][1]) + ring[i][0]) k = !k;
+    return k;
+  };
+  for (const q of ring) for (let i = 1; i < path.length; i++) if (segDist(q, path[i - 1], path[i]) <= d) return true;
+  for (const p of path) {
+    if (inside(p)) return true;
+    for (let i = 0; i < ring.length; i++) if (segDist(p, ring[i], ring[(i + 1) % ring.length]) <= d) return true;
+  }
+  return false;
+}
+
 export function buildingColor(h: number): [number, number, number] {
   const t = Math.max(0, Math.min(1, (h - 8) / 150));
   return [0.95 - 0.13 * t, 0.95 - 0.1 * t, 0.96 - 0.05 * t];
@@ -180,8 +205,10 @@ export class OverlayLayers {
   private readonly sensors = new Cesium.CustomDataSource("sensors");
   private roadFeatures: GeoFeature[] = [];
   private buildingFeatures: BuildingFeature[] = [];
-  private buildingPrim?: Cesium.Primitive;
+  /** [0] = away from the street, [1] = within NEAR_STREET_M of the path (hidden at street level). */
+  private buildingPrims: Cesium.Primitive[] = [];
   private buildingsOn = true;
+  private streetMode = false;
   private floodDepth = 0.3;
   private sensorSource?: SensorSource;
   private sensorTimer?: number;
@@ -222,13 +249,13 @@ export class OverlayLayers {
     this.corridor.offFrameChange(this.onFrame);
     window.clearInterval(this.sensorTimer);
     for (const ds of [this.roads, this.flood, this.sensors]) void this.viewer.dataSources.remove(ds, true);
-    if (this.buildingPrim) this.viewer.scene.primitives.remove(this.buildingPrim);
+    for (const p of this.buildingPrims) this.viewer.scene.primitives.remove(p);
   }
 
   setVisible(layer: "roads" | "flood" | "sensors" | "buildings", on: boolean): void {
     if (layer === "buildings") {
       this.buildingsOn = on;
-      if (this.buildingPrim) this.buildingPrim.show = on;
+      this.showBuildings();
       return;
     }
     this[layer].show = on;
@@ -239,6 +266,20 @@ export class OverlayLayers {
         this.sensorTimer = window.setInterval(() => void this.refreshSensors(), 5000);
       }
     }
+  }
+
+  /**
+   * At street level the splats are the street: OSM boxes next to the path would hide the real facades
+   * (and footprints are often a few metres off), so only buildings further away stay as city context.
+   */
+  setStreetMode(on: boolean): void {
+    if (on === this.streetMode) return;
+    this.streetMode = on;
+    this.showBuildings();
+  }
+
+  private showBuildings(): void {
+    this.buildingPrims.forEach((p, i) => (p.show = this.buildingsOn && !(i === 1 && this.streetMode)));
   }
 
   setFloodDepth(m: number): void {
@@ -256,25 +297,28 @@ export class OverlayLayers {
    * Bases sit at road level minus 2 m: Jakarta is flat, and a sunk base never floats.
    */
   private buildBuildings(): void {
-    if (this.buildingPrim) this.viewer.scene.primitives.remove(this.buildingPrim);
-    this.buildingPrim = undefined;
+    for (const p of this.buildingPrims) this.viewer.scene.primitives.remove(p);
+    this.buildingPrims = [];
     if (!this.buildingFeatures.length) return;
     const a = this.corridor.manifest.anchor_wgs84;
     const base = corridorFrame(a, DEFAULT_CALIBRATION).worldFromLocal;
-    const zRoad = Math.min(...this.corridor.trajectory.points.map((p) => p.pos[2])) - 2;
-    const instances: Cesium.GeometryInstance[] = [];
+    const pts = this.corridor.trajectory.points;
+    const zRoad = Math.min(...pts.map((p) => p.pos[2])) - 2;
+    const path = pts.map((p) => [p.pos[0], p.pos[1]] as [number, number]);
+    const groups: Cesium.GeometryInstance[][] = [[], []];
     for (const f of this.buildingFeatures) {
       const ring = f.geometry.coordinates[0];
       if (!ring || ring.length < 4) continue;
-      const pos = ring.slice(0, -1).map(([lon, lat]) => {
-        const q = lonLatToLocal(a, lon, lat);
+      const local = ring.slice(0, -1).map(([lon, lat]) => lonLatToLocal(a, lon, lat));
+      const pos = local.map((q) => {
         const w = transformPoint(base, [q[0], q[1], zRoad]);
         return new Cesium.Cartesian3(w[0], w[1], w[2]);
       });
       const h0 = Cesium.Cartographic.fromCartesian(pos[0]).height;
       const p = f.properties;
       const c = buildingColor(p.height_m);
-      instances.push(new Cesium.GeometryInstance({
+      const near = ringNearPath(local.map((q) => [q[0], q[1]] as [number, number]), path, NEAR_STREET_M);
+      groups[near ? 1 : 0].push(new Cesium.GeometryInstance({
         geometry: new Cesium.PolygonGeometry({
           polygonHierarchy: new Cesium.PolygonHierarchy(pos),
           height: h0 + (p.min_height_m > 0 ? p.min_height_m + 2 : 0),
@@ -284,21 +328,21 @@ export class OverlayLayers {
         attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(new Cesium.Color(c[0], c[1], c[2], 1)) },
       }));
     }
-    this.buildingPrim = this.viewer.scene.primitives.add(new Cesium.Primitive({
-      geometryInstances: instances,
+    this.buildingPrims = groups.map((g) => this.viewer.scene.primitives.add(new Cesium.Primitive({
+      geometryInstances: g,
       appearance: new Cesium.PerInstanceColorAppearance({ translucent: false, closed: true }),
       shadows: Cesium.ShadowMode.DISABLED,
       asynchronous: true,
-    }));
-    this.buildingPrim!.show = this.buildingsOn;
+    })) as Cesium.Primitive);
+    this.showBuildings();
     this.placeBuildings();
   }
 
   private placeBuildings(): void {
-    if (!this.buildingPrim) return;
+    if (!this.buildingPrims.length) return;
     const a = this.corridor.manifest.anchor_wgs84;
-    const delta = mul(this.corridor.frame.worldFromLocal, corridorFrame(a, DEFAULT_CALIBRATION).localFromWorld);
-    this.buildingPrim.modelMatrix = Cesium.Matrix4.fromArray(delta);
+    const delta = Cesium.Matrix4.fromArray(mul(this.corridor.frame.worldFromLocal, corridorFrame(a, DEFAULT_CALIBRATION).localFromWorld));
+    for (const p of this.buildingPrims) p.modelMatrix = delta;
   }
 
   private rebuild(): void {

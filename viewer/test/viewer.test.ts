@@ -133,8 +133,17 @@ describe("fly-in path", () => {
 });
 
 describe("overlays", async () => {
-  const { lonLatToLocal, roadWidthM, SimulatedSensorSource, mulberry32 } = await import("../src/overlays");
+  const { lonLatToLocal, roadWidthM, SimulatedSensorSource, mulberry32, ringNearPath } = await import("../src/overlays");
   const anchor = { lat: -6.2043, lon: 106.8225, alt_m: 0 };
+
+  it("flags footprints near the drive path for hiding at street level", () => {
+    const path: [number, number][] = [[0, 0], [0, 100]];
+    const box = (x0: number, y0: number, s = 10): [number, number][] => [[x0, y0], [x0 + s, y0], [x0 + s, y0 + s], [x0, y0 + s]];
+    expect(ringNearPath(box(20, 40), path, 30)).toBe(true);   // facade 20 m from the road
+    expect(ringNearPath(box(45, 40), path, 30)).toBe(false);  // one block back
+    expect(ringNearPath(box(-5, 40), path, 30)).toBe(true);   // footprint straddles the road
+    expect(ringNearPath(box(-500, -500, 2000), path, 30)).toBe(true); // path entirely inside a huge outline
+  });
 
   it("lon/lat -> local ENU: 0.001 deg north is ~110.6 m north", () => {
     const p = lonLatToLocal(anchor, anchor.lon, anchor.lat + 0.001);

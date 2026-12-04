@@ -467,6 +467,7 @@ class App {
     c.setRibbonVisible(!this.nav.active);
 
     const street = this.nav.active;
+    this.overlays?.setStreetMode(street);
     $<HTMLButtonElement>("exitStreet").disabled = !street;
     $<HTMLButtonElement>("freeRoam").disabled = !street;
     $("freeRoam").classList.toggle("on", street && this.nav.mode === "free");
