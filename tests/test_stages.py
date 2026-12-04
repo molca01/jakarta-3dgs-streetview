@@ -301,6 +301,28 @@ def test_write_rgba_traffic_is_inpainted_and_opaque(tmp_path):
     assert out[25, 20, :3].min() > 90           # and filled from the surroundings, not black
 
 
+def test_chunk_dataset_appends_generated_views(tmp_path):
+    from pipeline.colmap_io import Image, Model, read_model_txt
+    from pipeline.common import WorkDirs
+    from pipeline.train_3dgs import build_chunk_dataset
+    wd = WorkDirs(tmp_path / "w")
+    wd.images.mkdir(parents=True)
+    cv2.imwrite(str(wd.images / "a.jpg"), np.full((8, 8, 3), 50, np.uint8))
+    m = Model("1 PINHOLE 8 8 4 4 4 4\n")
+    m.images = {5: Image(5, np.array([1.0, 0, 0, 0]), np.zeros(3), 1, "a.jpg")}
+    extra_dir = tmp_path / "gen"
+    (extra_dir / "images").mkdir(parents=True)
+    cv2.imwrite(str(extra_dir / "images" / "gen_x.png"), np.zeros((6, 6, 4), np.uint8))
+    ev = {"name": "gen_x.png", "qvec": [1, 0, 0, 0], "tvec": [0, 0, -2], "camera": "PINHOLE 6 6 3 3 3 3"}
+    n = build_chunk_dataset(m, np.array([True]), np.zeros(0, bool), wd, tmp_path / "out", alpha_targets=True,
+                            extra=[ev], extra_dir=extra_dir)
+    assert n == 2
+    sub = read_model_txt(tmp_path / "out" / "sparse" / "0")
+    gen = [im for im in sub.images.values() if im.name == "gen_x.png"][0]
+    assert gen.id != 5 and "PINHOLE 6 6" in sub.cameras_txt
+    assert (tmp_path / "out" / "images" / "gen_x.png").exists() and (tmp_path / "out" / "images" / "a.png").exists()
+
+
 def test_ego_crop_rows_cuts_bottom_band_only():
     from pipeline.train_3dgs import ego_crop_rows
     ego = np.zeros((100, 50), np.uint8)

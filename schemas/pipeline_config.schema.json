@@ -325,6 +325,11 @@
           "default": true,
           "description": "brush: train on RGBA images with alpha = mask, so kept pixels must be opaque. With a plain masks folder Brush's black training background lets dark surfaces turn semi-transparent and wash out on the light viewer background"
         },
+        "extra_views_dir": {
+          "type": ["string", "null"],
+          "default": null,
+          "description": "brush with alpha targets: folder of generated training views (Difix3D+: scripts/difix3d_views.py -> scripts/difix_local.py -> scripts/difix3d_collect.py), views.json + images/*.png; {corridor_id} is filled in"
+        },
         "brush_extra_args": {
           "type": "array",
           "items": {

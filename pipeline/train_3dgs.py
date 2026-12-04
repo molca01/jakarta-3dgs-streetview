@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from .chunking import TrajectoryIndex, core_mask, plan_chunks, select_for_chunk
-from .colmap_io import Model, read_model_txt, write_model_txt
+from .colmap_io import Image, Model, qvec2rotmat, read_model_txt, write_model_txt
 from .common import WorkDirs, link_or_copy, log, read_json, reset_dir, write_json
 from .generate_masks import dynamic_dir
 from .splats import read_ply, write_ply
@@ -80,8 +80,28 @@ def ego_rows_fn(cfg: dict, meta: dict):
     return rows
 
 
+def load_extra_views(cfg: dict, index: TrajectoryIndex) -> tuple[list[dict], Path | None, np.ndarray]:
+    """training.extra_views_dir: generated training views (Difix3D+), views.json + images/*.png (RGBA).
+
+    views.json: [{name, qvec, tvec (COLMAP world->cam), camera: "PINHOLE w h fx fy cx cy"}]. Returns the
+    views, their folder and each view's path distance s (to give it to the chunks that span it)."""
+    from .config import resolve_path
+    d = cfg["training"].get("extra_views_dir")
+    if not d:
+        return [], None, np.zeros(0)
+    d = resolve_path(d.format(corridor_id=cfg["corridor_id"]))
+    if not (d / "views.json").exists():
+        log(STAGE, f"extra_views_dir {d} has no views.json; training without generated views")
+        return [], None, np.zeros(0)
+    views = read_json(d / "views.json")
+    centers = np.array([-qvec2rotmat(v["qvec"]).T @ np.array(v["tvec"], float) for v in views]).reshape(-1, 3)
+    s, _ = index.project(centers) if len(views) else (np.zeros(0), None)
+    return views, d, s
+
+
 def build_chunk_dataset(model: Model, cam_keep: np.ndarray, pt_keep: np.ndarray, wd: WorkDirs, out: Path,
-                        alpha_targets: bool = False, ego_rows=None) -> int:
+                        alpha_targets: bool = False, ego_rows=None, extra: list[dict] | None = None,
+                        extra_dir: Path | None = None) -> int:
     """images/ + masks/<stem>.png (ignore regions), or with `alpha_targets` RGBA PNGs whose alpha is the mask.
 
     Brush composites over black while training: with a masks folder (ignore mode) dark surfaces such as a
@@ -102,6 +122,14 @@ def build_chunk_dataset(model: Model, cam_keep: np.ndarray, pt_keep: np.ndarray,
                            dynamic_dir(wd) / f"{im.name}.png")
             lines.append(" ".join([str(i), p[1], p[2], str(h), *p[4:]]))
             images[im.id] = replace(im, name=name, camera_id=i)
+        next_id = max([im.id for im in model.images.values()], default=0) + 1
+        for k, ev in enumerate(extra or []):
+            # generated views (Difix3D+): already RGBA, one camera each
+            cid = len(lines) + 1
+            link_or_copy(extra_dir / "images" / ev["name"], out / "images" / ev["name"])
+            lines.append(f"{cid} {ev['camera']}")
+            images[next_id + k] = Image(next_id + k, np.array(ev["qvec"], float), np.array(ev["tvec"], float),
+                                        cid, ev["name"])
         cams_txt = "\n".join(lines) + "\n"
     sub = Model(cams_txt)
     sub.images = images
@@ -197,11 +225,16 @@ def train_3dgs(cfg: dict, wd: WorkDirs, prepare_only: bool = False) -> list:
     results, prepared = [], []
     alpha = t["backend"] == "brush" and bool(t.get("brush_alpha_targets", True)) and not prepare_only
     ego_rows = ego_rows_fn(cfg, read_json(wd.images_meta)) if alpha else None
+    extra, extra_dir, extra_s = load_extra_views(cfg, index) if alpha else ([], None, np.zeros(0))
     for ch in chunks:
         cams, pts = select_for_chunk(ch, index, centers, model.points_xyz)
         cams = cams & good
         cdir = wd.train / ch.chunk_id
-        n_imgs = build_chunk_dataset(model, cams, pts, wd, cdir / "data", alpha_targets=alpha, ego_rows=ego_rows)
+        ex = [e for e, s in zip(extra, extra_s) if ch.s0 <= s <= ch.s1]
+        n_imgs = build_chunk_dataset(model, cams, pts, wd, cdir / "data", alpha_targets=alpha, ego_rows=ego_rows,
+                                     extra=ex, extra_dir=extra_dir)
+        if ex:
+            log(STAGE, f"{ch.chunk_id}: + {len(ex)} generated view(s)")
         log(STAGE, f"{ch.chunk_id}: s=[{ch.s0:.0f},{ch.s1:.0f}] m, {n_imgs} images, {int(pts.sum())} points")
         if prepare_only:
             prepared.append(cdir / "data")
