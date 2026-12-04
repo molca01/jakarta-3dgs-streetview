@@ -8,7 +8,7 @@
  *   ?device=webgl2         force WebGL2 (default: WebGPU when available)
  */
 import * as pc from "playcanvas";
-import { BENCH_SPEED_MPS, summarize } from "./bench_stats";
+import { BENCH_SPEED_MPS, gpuName, report, summarize } from "./bench_stats";
 
 interface TrajPoint { s_m: number; pos: [number, number, number]; forward: [number, number, number] }
 
@@ -128,8 +128,9 @@ async function main(): Promise<void> {
     };
     app.on("update", onUpdate);
   });
-  const result = summarize(frames, { engine: `playcanvas ${pc.version}`, device: device.deviceType, width: canvas.width, height: canvas.height, load_s: loadMs / 1000 });
+  const result = summarize(frames, { engine: `playcanvas ${pc.version}`, device: device.deviceType, width: canvas.width, height: canvas.height, load_s: loadMs / 1000, gpu: gpuName() });
   (window as any).__bench = result;
+  await report(result);
   hud.textContent = `${info}\n${JSON.stringify(result)}`;
 }
 

@@ -13,3 +13,20 @@ export function summarize(frames: number[], extra: Record<string, unknown> = {})
 }
 
 export const BENCH_SPEED_MPS = 10;
+
+/** WebGL renderer string, so every result records which GPU produced it. */
+export function gpuName(): string {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+  return ext ? String(gl!.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : "unknown";
+}
+
+// read at load: the viewer later rewrites the URL to ?corridor=<id>
+const startParams = new URLSearchParams(location.search);
+export const benchRequested = startParams.has("bench");
+
+/** `?report=<url>`: POST the result there (a harness collecting runs from a separate browser). */
+export async function report(result: object): Promise<void> {
+  const url = startParams.get("report");
+  if (url) await fetch(url, { method: "POST", body: JSON.stringify(result) }).catch(() => undefined);
+}

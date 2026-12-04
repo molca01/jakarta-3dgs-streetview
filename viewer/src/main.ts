@@ -1,7 +1,7 @@
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import "./style.css";
 import * as Cesium from "cesium";
-import { BENCH_SPEED_MPS, summarize } from "./bench_stats";
+import { BENCH_SPEED_MPS, benchRequested, gpuName, report, summarize } from "./bench_stats";
 import { CalibrationGizmo } from "./calibration_gizmo";
 import { Corridor } from "./corridor";
 import { directionFromHeadingPitch, headingOf, transformPoint, transformVector } from "./enu";
@@ -437,7 +437,7 @@ class App {
     });
     const canvas = this.viewer.scene.canvas;
     return summarize(frames, { engine: "cesium", device: "webgl2", width: canvas.width, height: canvas.height,
-                               splats: c.loadedSplats(), style: this.style });
+                               splats: c.loadedSplats(), style: this.style, gpu: gpuName() });
   }
 
   // --- frame loop -------------------------------------------------------------
@@ -502,3 +502,9 @@ const saved = localStorage.getItem(STYLE_KEY) as MapStyle | null;
 await app.setStyle(saved && ["clean", "dark", "satellite", "osm"].includes(saved) ? saved : "clean");
 await app.init();
 (window as unknown as { app: App }).app = app;
+if (benchRequested) {
+  // let tiles stream in, then drive the path (same protocol as bench.html?run=1)
+  setTimeout(async () => {
+    while (!app.corridor) await new Promise((r) => setTimeout(r, 250));
+    const r = await app.bench(); (window as unknown as { __bench: unknown }).__bench = r; await report(r); }, 6000);
+}
