@@ -53,9 +53,12 @@ def main() -> None:
     out = wd.root / "difix3d"
     (out / "refs").mkdir(parents=True, exist_ok=True)
 
-    views = []
+    views, used = [], set()
     for s_at in np.arange(a.step / 2, seg[-1], a.step):
         k = int(np.argmin(np.abs(seg - s_at)))
+        if k in used:  # two stations can share their nearest frame where frames are sparse
+            continue
+        used.add(k)
         travel = pos[min(k + 1, len(pos) - 1)] - pos[max(k - 1, 0)]
         travel[2] = 0
         travel /= np.linalg.norm(travel) or 1

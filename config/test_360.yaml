@@ -49,6 +49,8 @@ training:
   iterations: 20000
   max_gaussians_per_chunk: 1500000
   appearance_embedding: true
+  # Difix3D+ (lane-offset views repaired by Difix): one round did not pay off, see docs/08_DIFIX3D_LOOP.md
+  # extra_views_dir: "work/{corridor_id}/difix3d/train"
 
 export:
   output_dir: "viewer/public/corridors/jakarta_360_test"

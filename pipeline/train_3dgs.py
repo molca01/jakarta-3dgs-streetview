@@ -93,7 +93,7 @@ def load_extra_views(cfg: dict, index: TrajectoryIndex) -> tuple[list[dict], Pat
     if not (d / "views.json").exists():
         log(STAGE, f"extra_views_dir {d} has no views.json; training without generated views")
         return [], None, np.zeros(0)
-    views = read_json(d / "views.json")
+    views = list({v["name"]: v for v in read_json(d / "views.json")}.values())  # one entry per image
     centers = np.array([-qvec2rotmat(v["qvec"]).T @ np.array(v["tvec"], float) for v in views]).reshape(-1, 3)
     s, _ = index.project(centers) if len(views) else (np.zeros(0), None)
     return views, d, s

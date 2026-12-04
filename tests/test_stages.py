@@ -301,6 +301,18 @@ def test_write_rgba_traffic_is_inpainted_and_opaque(tmp_path):
     assert out[25, 20, :3].min() > 90           # and filled from the surroundings, not black
 
 
+def test_extra_views_deduplicated(tmp_path):
+    from pipeline.chunking import TrajectoryIndex
+    from pipeline.train_3dgs import load_extra_views
+    d = tmp_path / "gen"
+    d.mkdir()
+    ev = {"name": "gen_x.png", "qvec": [1, 0, 0, 0], "tvec": [0, 0, 0], "camera": "PINHOLE 6 6 3 3 3 3"}
+    (d / "views.json").write_text(json.dumps([ev, ev]))
+    cfg = {"corridor_id": "c", "training": {"extra_views_dir": str(d)}}
+    views, _, s = load_extra_views(cfg, TrajectoryIndex(np.array([[0, 0, 0], [10, 0, 0.0]])))
+    assert len(views) == 1 and len(s) == 1
+
+
 def test_chunk_dataset_appends_generated_views(tmp_path):
     from pipeline.colmap_io import Image, Model, read_model_txt
     from pipeline.common import WorkDirs
