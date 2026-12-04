@@ -19,6 +19,7 @@ import numpy as np
 from .chunking import TrajectoryIndex, core_mask, plan_chunks, select_for_chunk
 from .colmap_io import Model, read_model_txt, write_model_txt
 from .common import WorkDirs, link_or_copy, log, read_json, reset_dir, write_json
+from .generate_masks import dynamic_dir
 from .splats import read_ply, write_ply
 
 STAGE = "train_3dgs"
@@ -39,12 +40,22 @@ def ego_crop_rows(ego: np.ndarray, margin_px: int = 0, max_frac: float = 0.45) -
     return int(max(keep, round(h * (1 - max_frac))))
 
 
-def write_rgba(image: Path, mask: Path | None, out: Path, keep_rows: int | None = None) -> int:
-    """PNG with alpha = keep-mask (255 keep / 0 sky, traffic), cut to `keep_rows`; returns its height."""
-    rgba = cv2.cvtColor(cv2.imread(str(image), cv2.IMREAD_COLOR), cv2.COLOR_BGR2BGRA)
+def write_rgba(image: Path, mask: Path | None, out: Path, keep_rows: int | None = None,
+               traffic: Path | None = None) -> int:
+    """PNG with alpha = keep-mask (255 keep / 0 sky), cut to `keep_rows`; returns its height.
+
+    Traffic (`traffic`, 255 = masked vehicle/person) is painted over from its surroundings and kept
+    opaque: as alpha 0 Brush fills it with dark opaque splats, worst where a single pass never sees behind it."""
+    bgr = cv2.imread(str(image), cv2.IMREAD_COLOR)
+    alpha = np.full(bgr.shape[:2], 255, np.uint8)
     if mask is not None and mask.exists():
-        rgba[..., 3] = cv2.imread(str(mask), cv2.IMREAD_GRAYSCALE)
-    rgba = rgba[:keep_rows]
+        alpha = cv2.imread(str(mask), cv2.IMREAD_GRAYSCALE)
+    if traffic is not None and traffic.exists():
+        t = cv2.imread(str(traffic), cv2.IMREAD_GRAYSCALE) > 127
+        if t.any():
+            bgr = cv2.inpaint(bgr, t.astype(np.uint8), 5, cv2.INPAINT_TELEA)
+            alpha = np.where(t, 255, alpha).astype(np.uint8)
+    rgba = np.dstack([bgr, alpha])[:keep_rows]
     out.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(out), rgba)
     return rgba.shape[0]
@@ -87,7 +98,8 @@ def build_chunk_dataset(model: Model, cam_keep: np.ndarray, pt_keep: np.ndarray,
             name = f"{Path(im.name).stem}.png"
             p = base[im.camera_id]
             h = write_rgba(wd.images / im.name, wd.masks / f"{im.name}.png", out / "images" / name,
-                           ego_rows(im.name, int(p[3]), int(p[2])) if ego_rows else None)
+                           ego_rows(im.name, int(p[3]), int(p[2])) if ego_rows else None,
+                           dynamic_dir(wd) / f"{im.name}.png")
             lines.append(" ".join([str(i), p[1], p[2], str(h), *p[4:]]))
             images[im.id] = replace(im, name=name, camera_id=i)
         cams_txt = "\n".join(lines) + "\n"

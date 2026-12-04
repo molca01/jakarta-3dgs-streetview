@@ -283,6 +283,24 @@ def test_write_rgba_alpha_is_keep_mask(tmp_path):
     assert write_rgba(tmp_path / "a.jpg", tmp_path / "a.jpg.png", tmp_path / "out" / "b.png", 6) == 6
 
 
+def test_write_rgba_traffic_is_inpainted_and_opaque(tmp_path):
+    from pipeline.train_3dgs import write_rgba
+    img = np.full((40, 40, 3), 120, np.uint8)
+    img[20:30, 15:25] = 0  # a dark car
+    mask = np.full((40, 40), 255, np.uint8)
+    mask[:5] = 0           # sky
+    mask[18:32, 13:27] = 0  # car, also in the combined keep-mask
+    traffic = np.zeros((40, 40), np.uint8)
+    traffic[18:32, 13:27] = 255
+    for n, a in (("a.jpg", img), ("a.jpg.png", mask), ("t.png", traffic)):
+        cv2.imwrite(str(tmp_path / n), a)
+    write_rgba(tmp_path / "a.jpg", tmp_path / "a.jpg.png", tmp_path / "o.png", None, tmp_path / "t.png")
+    out = cv2.imread(str(tmp_path / "o.png"), cv2.IMREAD_UNCHANGED)
+    assert (out[:5, :, 3] == 0).all()           # sky stays transparent
+    assert (out[18:32, 13:27, 3] == 255).all()  # traffic opaque
+    assert out[25, 20, :3].min() > 90           # and filled from the surroundings, not black
+
+
 def test_ego_crop_rows_cuts_bottom_band_only():
     from pipeline.train_3dgs import ego_crop_rows
     ego = np.zeros((100, 50), np.uint8)

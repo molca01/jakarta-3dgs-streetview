@@ -78,16 +78,39 @@ def ego_masker(cfg: dict, meta: dict):
     return ego
 
 
+def dilate(m: np.ndarray, px: int) -> np.ndarray:
+    d = m.astype(np.uint8)
+    if px > 0 and d.any():
+        d = cv2.dilate(d, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * px + 1, 2 * px + 1)))
+    return d
+
+
+def dynamic_dir(wd: WorkDirs) -> Path:
+    """masks_dynamic/<image>.png: 255 where moving traffic was masked (dilated), for trainers that must
+    tell traffic (unknown, fill in) from sky (transparent)."""
+    return wd.root / "masks_dynamic"
+
+
+def write_dynamic_masks(cfg: dict, wd: WorkDirs) -> int:
+    """Traffic-only masks for an existing run, without redoing the sky model or invalidating SfM."""
+    mcfg = cfg["masking"]
+    dyn = DynamicSegmenter(mcfg["dynamic_model"], mcfg["dynamic_classes"], _device(mcfg.get("device", "auto")))
+    out = reset_dir(dynamic_dir(wd))
+    meta = read_json(wd.images_meta)
+    for i, im in enumerate(meta["images"]):
+        d = dilate(dyn(cv2.imread(str(wd.images / im["name"]), cv2.IMREAD_COLOR)), int(mcfg["dilation_px"]))
+        cv2.imwrite(str(out / f"{im['name']}.png"), d * 255)
+        if (i + 1) % 200 == 0:
+            log(STAGE, f"{i + 1}/{len(meta['images'])} traffic masks")
+    return len(meta["images"])
+
+
 def combine_mask(h: int, w: int, dynamic: np.ndarray | None, sky: np.ndarray | None,
                  ego: np.ndarray | None, dilation_px: int) -> np.ndarray:
     """Merge ignore-regions (each 0/1) into a COLMAP keep-mask (255 keep / 0 ignore)."""
     ignore = np.zeros((h, w), np.uint8)
     if dynamic is not None and dynamic.any():
-        d = dynamic.astype(np.uint8)
-        if dilation_px > 0:
-            k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * dilation_px + 1, 2 * dilation_px + 1))
-            d = cv2.dilate(d, k)
-        ignore |= d
+        ignore |= dilate(dynamic, dilation_px)
     if sky is not None:
         ignore |= sky.astype(np.uint8)
     if ego is not None:
@@ -169,6 +192,7 @@ def generate_masks(cfg: dict, wd: WorkDirs) -> dict:
     log(STAGE, f"device={device} dynamic={'on' if dyn else 'off'} sky={'on' if sky else 'off'}")
 
     ego_of = ego_masker(cfg, meta)
+    dyn_dir = reset_dir(dynamic_dir(wd))
     stats = []
     for i, im in enumerate(meta["images"]):
         img = cv2.imread(str(wd.images / im["name"]), cv2.IMREAD_COLOR)
@@ -178,6 +202,8 @@ def generate_masks(cfg: dict, wd: WorkDirs) -> dict:
         sky_m = sky(img) if sky else None
         mask = combine_mask(h, w, dynamic, sky_m, ego, int(mcfg["dilation_px"]))
         cv2.imwrite(str(out_dir / f"{im['name']}.png"), mask)
+        if dynamic is not None:
+            cv2.imwrite(str(dyn_dir / f"{im['name']}.png"), dilate(dynamic, int(mcfg["dilation_px"])) * 255)
         stats.append(float((mask == 0).mean()))
         if (i + 1) % 50 == 0:
             log(STAGE, f"{i + 1}/{len(meta['images'])} masks")
