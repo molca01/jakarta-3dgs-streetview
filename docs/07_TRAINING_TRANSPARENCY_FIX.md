@@ -53,6 +53,7 @@ The full Track B retrain gave 2.16 M splats (was 2.0 M) and took 42 min for 347 
   - On Track B these are small.
   - On Track A (one dashcam pass) they are large, person- and car-shaped.
   - `--match-alpha-weight 1.0` cleans the road but does not remove them (tested on Track A).
-  - **Implemented, not yet trained:** `generate_masks` also writes `masks_dynamic/` (traffic only). `write_rgba` inpaints those pixels from their surroundings and keeps them opaque, so only the sky stays transparent. For existing runs, `generate_masks.write_dynamic_masks` creates them without redoing the sky model or SfM.
+  - **Fixed (commit c646210):** `generate_masks` also writes `masks_dynamic/` (traffic only). `write_rgba` inpaints those pixels from their surroundings and keeps them opaque, so only the sky stays transparent. For existing runs, `generate_masks.write_dynamic_masks` creates them without redoing the sky model or SfM.
+  - On Track A this removed the person-shaped blobs and shrank the parked-car blob to a small dark patch (`work/jakarta_360_test/difix/cmpA2.jpg`: top row before, bottom row after). A few dark flecks remain at the sky edge.
   - Another option is a trainer with real per-pixel ignore plus a random background (gsplat).
 - **Checking a new trainer.** Render a training pose over black and over a light background. If they differ, the model is leaning on the background.
