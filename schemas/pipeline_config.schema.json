@@ -320,6 +320,11 @@
           "minimum": 0,
           "default": 10
         },
+        "brush_alpha_targets": {
+          "type": "boolean",
+          "default": true,
+          "description": "brush: train on RGBA images with alpha = mask, so kept pixels must be opaque. With a plain masks folder Brush's black training background lets dark surfaces turn semi-transparent and wash out on the light viewer background"
+        },
         "brush_extra_args": {
           "type": "array",
           "items": {

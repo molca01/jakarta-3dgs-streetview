@@ -10,9 +10,10 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 from .chunking import TrajectoryIndex, core_mask, plan_chunks, select_for_chunk
@@ -23,18 +24,82 @@ from .splats import read_ply, write_ply
 STAGE = "train_3dgs"
 
 
-def build_chunk_dataset(model: Model, cam_keep: np.ndarray, pt_keep: np.ndarray, wd: WorkDirs, out: Path) -> int:
-    ims = sorted(model.images.values(), key=lambda x: x.name)
-    sub = Model(model.cameras_txt)
-    sub.images = {im.id: im for im, k in zip(ims, cam_keep) if k}
+def ego_crop_rows(ego: np.ndarray, margin_px: int = 0, max_frac: float = 0.45) -> int:
+    """Rows to keep: everything above the bottom band that touches the own vehicle (roof/bonnet), less a margin.
+
+    As alpha targets a masked pixel means "transparent", which would erase the road under the car;
+    cropping the band away leaves that road to the views that see it ahead."""
+    h = ego.shape[0]
+    hit = ego.any(1)
+    keep = h
+    while keep > 0 and hit[keep - 1]:
+        keep -= 1
+    if keep < h:
+        keep -= margin_px
+    return int(max(keep, round(h * (1 - max_frac))))
+
+
+def write_rgba(image: Path, mask: Path | None, out: Path, keep_rows: int | None = None) -> int:
+    """PNG with alpha = keep-mask (255 keep / 0 sky, traffic), cut to `keep_rows`; returns its height."""
+    rgba = cv2.cvtColor(cv2.imread(str(image), cv2.IMREAD_COLOR), cv2.COLOR_BGR2BGRA)
+    if mask is not None and mask.exists():
+        rgba[..., 3] = cv2.imread(str(mask), cv2.IMREAD_GRAYSCALE)
+    rgba = rgba[:keep_rows]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(out), rgba)
+    return rgba.shape[0]
+
+
+def _camera_lines(cameras_txt: str) -> dict[int, list[str]]:
+    return {int(p[0]): p for p in (l.split() for l in cameras_txt.splitlines()) if p and not p[0].startswith("#")}
+
+
+def ego_rows_fn(cfg: dict, meta: dict):
+    """(image name, h, w) -> rows to keep once the own-vehicle band is cropped off (cached per rig camera)."""
+    from .generate_masks import ego_masker
+    masker, by_name, cache = ego_masker(cfg, meta), {m["name"]: m for m in meta["images"]}, {}
+    margin = int(cfg["masking"].get("dilation_px", 0))
+
+    def rows(name: str, h: int, w: int) -> int:
+        im = by_name.get(name, {})
+        key = (im.get("cam"), h, w)
+        if key not in cache:
+            cache[key] = ego_crop_rows(masker(im, h, w), margin)
+        return cache[key]
+    return rows
+
+
+def build_chunk_dataset(model: Model, cam_keep: np.ndarray, pt_keep: np.ndarray, wd: WorkDirs, out: Path,
+                        alpha_targets: bool = False, ego_rows=None) -> int:
+    """images/ + masks/<stem>.png (ignore regions), or with `alpha_targets` RGBA PNGs whose alpha is the mask.
+
+    Brush composites over black while training: with a masks folder (ignore mode) dark surfaces such as a
+    flyover underside come out semi-transparent and wash out on the light map. As alpha targets, kept
+    pixels must be opaque and masked sky transparent (Brush --match-alpha-weight); the own vehicle is
+    cropped off instead (`ego_rows`: image name -> rows to keep)."""
+    ims = [im for im, k in zip(sorted(model.images.values(), key=lambda x: x.name), cam_keep) if k]
+    reset_dir(out)
+    cams_txt, images = model.cameras_txt, {im.id: im for im in ims}
+    if alpha_targets:
+        # one camera per image: cropping the bottom keeps fx, fy, cx, cy and changes only the height
+        base, lines = _camera_lines(model.cameras_txt), []
+        for i, im in enumerate(ims, 1):
+            name = f"{Path(im.name).stem}.png"
+            p = base[im.camera_id]
+            h = write_rgba(wd.images / im.name, wd.masks / f"{im.name}.png", out / "images" / name,
+                           ego_rows(im.name, int(p[3]), int(p[2])) if ego_rows else None)
+            lines.append(" ".join([str(i), p[1], p[2], str(h), *p[4:]]))
+            images[im.id] = replace(im, name=name, camera_id=i)
+        cams_txt = "\n".join(lines) + "\n"
+    sub = Model(cams_txt)
+    sub.images = images
     sub.points_xyz = model.points_xyz[pt_keep]
     sub.points_rest = [r for r, k in zip(model.points_rest, pt_keep) if k]
     sub.points_ids = [i for i, k in zip(model.points_ids, pt_keep) if k]
-    reset_dir(out)
     write_model_txt(sub, out / "sparse" / "0")
-    for im in sub.images.values():
-        link_or_copy(wd.images / im.name, out / "images" / im.name)
+    for im in [] if alpha_targets else ims:
         mask = wd.masks / f"{im.name}.png"
+        link_or_copy(wd.images / im.name, out / "images" / im.name)
         if mask.exists():
             # masks/<image stem>.png is what Brush (and nerfstudio) look up
             link_or_copy(mask, out / "masks" / f"{Path(im.name).stem}.png")
@@ -118,11 +183,13 @@ def train_3dgs(cfg: dict, wd: WorkDirs, prepare_only: bool = False) -> list:
     if not prepare_only:
         reset_dir(wd.train)
     results, prepared = [], []
+    alpha = t["backend"] == "brush" and bool(t.get("brush_alpha_targets", True)) and not prepare_only
+    ego_rows = ego_rows_fn(cfg, read_json(wd.images_meta)) if alpha else None
     for ch in chunks:
         cams, pts = select_for_chunk(ch, index, centers, model.points_xyz)
         cams = cams & good
         cdir = wd.train / ch.chunk_id
-        n_imgs = build_chunk_dataset(model, cams, pts, wd, cdir / "data")
+        n_imgs = build_chunk_dataset(model, cams, pts, wd, cdir / "data", alpha_targets=alpha, ego_rows=ego_rows)
         log(STAGE, f"{ch.chunk_id}: s=[{ch.s0:.0f},{ch.s1:.0f}] m, {n_imgs} images, {int(pts.sum())} points")
         if prepare_only:
             prepared.append(cdir / "data")

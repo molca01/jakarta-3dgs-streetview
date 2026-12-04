@@ -55,6 +55,29 @@ def below_elevation_mask(size: int, hfov_deg: float, yaw_deg: float, pitch_deg: 
     return (elev < elevation_threshold(ray_yaw, min_elev_deg)).astype(np.uint8)
 
 
+def ego_masker(cfg: dict, meta: dict):
+    """(image meta, h, w) -> 1 where the own vehicle is, from the masking config alone (no models)."""
+    mcfg = cfg["masking"]
+    # 360 crops have no fixed car hood; the polygon list only applies to regular footage.
+    is_rig = meta.get("rig") is not None
+    min_elev = mcfg.get("ego_below_elevation_deg")
+    elev_masks: dict[int, np.ndarray] = {}
+    if is_rig and min_elev is not None:
+        size = int(meta["camera"]["width"])
+        hfov = float(cfg["rig_360"]["hfov_deg"])
+        for v in meta["rig"]:
+            elev_masks[v["cam"]] = below_elevation_mask(size, hfov, v["yaw_deg"], v["pitch_deg"], min_elev)
+    ratio = float(mcfg.get("ego_vehicle_bottom_crop_ratio") or 0.0)
+    polys = [] if is_rig else mcfg.get("ego_mask_polygons", [])
+
+    def ego(im: dict, h: int, w: int) -> np.ndarray:
+        m = static_ego_mask(h, w, ratio, polys)
+        if im.get("cam") in elev_masks:
+            m |= elev_masks[im["cam"]]
+        return m
+    return ego
+
+
 def combine_mask(h: int, w: int, dynamic: np.ndarray | None, sky: np.ndarray | None,
                  ego: np.ndarray | None, dilation_px: int) -> np.ndarray:
     """Merge ignore-regions (each 0/1) into a COLMAP keep-mask (255 keep / 0 ignore)."""
@@ -145,23 +168,12 @@ def generate_masks(cfg: dict, wd: WorkDirs) -> dict:
     sky = SkySegmenter(mcfg["sky_model"], device) if mcfg.get("mask_sky") else None
     log(STAGE, f"device={device} dynamic={'on' if dyn else 'off'} sky={'on' if sky else 'off'}")
 
-    # 360 crops have no fixed car hood; the polygon list only applies to regular footage.
-    is_rig = meta.get("rig") is not None
-    min_elev = mcfg.get("ego_below_elevation_deg")
-    elev_masks: dict[int, np.ndarray] = {}
-    if is_rig and min_elev is not None:
-        size = int(meta["camera"]["width"])
-        hfov = float(cfg["rig_360"]["hfov_deg"])
-        for v in meta["rig"]:
-            elev_masks[v["cam"]] = below_elevation_mask(size, hfov, v["yaw_deg"], v["pitch_deg"], min_elev)
+    ego_of = ego_masker(cfg, meta)
     stats = []
     for i, im in enumerate(meta["images"]):
         img = cv2.imread(str(wd.images / im["name"]), cv2.IMREAD_COLOR)
         h, w = img.shape[:2]
-        ego = static_ego_mask(h, w, float(mcfg.get("ego_vehicle_bottom_crop_ratio") or 0.0),
-                              [] if is_rig else mcfg.get("ego_mask_polygons", []))
-        if im.get("cam") in elev_masks:
-            ego |= elev_masks[im["cam"]]
+        ego = ego_of(im, h, w)
         dynamic = dyn(img) if dyn else None
         sky_m = sky(img) if sky else None
         mask = combine_mask(h, w, dynamic, sky_m, ego, int(mcfg["dilation_px"]))

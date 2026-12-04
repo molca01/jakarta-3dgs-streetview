@@ -266,3 +266,29 @@ def test_barrier_extent_finds_guardrail():
     asphalt = np.column_stack([rng.uniform(-3, 3, 300), -rng.uniform(0, 20, 300), rng.normal(0, 0.03, 300)])
     right, left = barrier_extent(road, side, np.vstack([rail, wall, asphalt]), 8.0, smooth_rows=3)
     assert np.allclose(right, 4.2, atol=0.05) and np.allclose(left, -3.1, atol=0.05)
+
+
+def test_write_rgba_alpha_is_keep_mask(tmp_path):
+    from pipeline.train_3dgs import write_rgba
+    img = np.full((8, 8, 3), 40, np.uint8)
+    mask = np.full((8, 8), 255, np.uint8)
+    mask[:3] = 0  # sky rows
+    cv2.imwrite(str(tmp_path / "a.jpg"), img)
+    cv2.imwrite(str(tmp_path / "a.jpg.png"), mask)
+    write_rgba(tmp_path / "a.jpg", tmp_path / "a.jpg.png", tmp_path / "out" / "a.png")
+    out = cv2.imread(str(tmp_path / "out" / "a.png"), cv2.IMREAD_UNCHANGED)
+    assert out.shape == (8, 8, 4)
+    assert (out[:3, :, 3] == 0).all() and (out[3:, :, 3] == 255).all()
+    assert abs(int(out[5, 5, 0]) - 40) <= 2
+    assert write_rgba(tmp_path / "a.jpg", tmp_path / "a.jpg.png", tmp_path / "out" / "b.png", 6) == 6
+
+
+def test_ego_crop_rows_cuts_bottom_band_only():
+    from pipeline.train_3dgs import ego_crop_rows
+    ego = np.zeros((100, 50), np.uint8)
+    assert ego_crop_rows(ego, 5) == 100
+    ego[80:, 20:30] = 1  # roof bulge reaching row 80 in the middle
+    ego[10, 0] = 1       # stray pixel above an unmasked row: not part of the band
+    assert ego_crop_rows(ego, 5) == 75
+    ego[:] = 1
+    assert ego_crop_rows(ego, 0, max_frac=0.45) == 55
