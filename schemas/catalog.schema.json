@@ -54,6 +54,8 @@
           }
         },
         "tileset": { "type": "string", "description": "relative to the chunk folder" },
+        "spz": { "type": "array", "items": { "type": "string" }, "description": "the same splats as plain SPZ files (local metres, z up), relative to the chunk folder: for engines without 3D Tiles" },
+        "local_to_ecef": { "type": "array", "items": { "type": "number" }, "minItems": 16, "maxItems": 16, "description": "column-major 4x4: the SPZ files' local frame -> ECEF (same as the tileset's root.transform)" },
         "splats": { "type": "integer" },
         "bytes": { "type": "integer" },
         "length_m": { "type": "number" },

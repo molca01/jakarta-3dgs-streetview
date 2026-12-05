@@ -19,6 +19,8 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+import struct
+
 import numpy as np
 
 from .geo import enu_to_ecef_matrix, ecef_to_geodetic
@@ -54,6 +56,19 @@ def _to_wgs84(local: np.ndarray, pts) -> np.ndarray:
     return ecef_to_geodetic(ecef)  # lat, lon, h
 
 
+def spz_from_glb(glb: bytes) -> bytes:
+    """The SPZ stream a tiles.build_glb GLB carries (its only bufferView), for engines that read .spz directly."""
+    magic, _, _ = struct.unpack_from("<III", glb)
+    if magic != 0x46546C67:
+        raise ValueError("not a GLB")
+    jlen, _ = struct.unpack_from("<II", glb, 12)
+    gltf = json.loads(glb[20:20 + jlen])
+    bv = gltf["bufferViews"][0]
+    blen, _ = struct.unpack_from("<II", glb, 20 + jlen)
+    start = 20 + jlen + 8 + bv.get("byteOffset", 0)
+    return glb[start:start + bv["byteLength"]]
+
+
 def publish_corridor(corridor_dir: Path, store: Path, capture_id: str | None = None,
                      captured: str | None = None, licence: str = "internal") -> Path:
     corridor_dir, store = Path(corridor_dir), Path(store)
@@ -68,12 +83,14 @@ def publish_corridor(corridor_dir: Path, store: Path, capture_id: str | None = N
     out.mkdir(parents=True)
 
     local = enu_to_ecef_matrix(a["lat"], a["lon"], a.get("alt_m", 0.0)) @ calibration_matrix(man.get("calibration_offset", {}))
-    children, splats, size = [], 0, 0
+    children, spz, splats, size = [], [], 0, 0
     for ch in man["chunks"]:
         src = corridor_dir / Path(ch["tileset_url"]).parent
         part = json.loads((src / "tileset.json").read_text(encoding="utf-8"))["root"]
         glb = f"{ch['chunk_id']}.glb"
         shutil.copyfile(src / part["content"]["uri"], out / glb)
+        (out / f"{ch['chunk_id']}.spz").write_bytes(spz_from_glb((out / glb).read_bytes()))
+        spz.append(f"{ch['chunk_id']}.spz")
         children.append({"boundingVolume": part["boundingVolume"], "geometricError": 0.0, "content": {"uri": glb}})
         splats += int(ch.get("splat_count", 0))
         size += (out / glb).stat().st_size
@@ -115,6 +132,10 @@ def publish_corridor(corridor_dir: Path, store: Path, capture_id: str | None = N
         "method": "3dgs",
         "source": {"camera": man.get("camera_type"), "georeference": m.get("gps_source", "unknown")},
         "tileset": f"{capture_id}/tileset.json",
+        # the same splats as plain SPZ (local ENU metres, z up), and the local -> ECEF matrix (column-major) that places
+        # them: for engines without 3D Tiles
+        "spz": [f"{capture_id}/{f}" for f in spz],
+        "local_to_ecef": [round(v, 6) for v in local.T.reshape(-1).tolist()],
         "splats": splats,
         "bytes": size,
         "length_m": round(float(m.get("corridor_length_m", 0.0)), 1),
