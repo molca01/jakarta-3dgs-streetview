@@ -1,0 +1,66 @@
+{
+  "asset": {
+    "version": "1.1",
+    "generator": "jakarta-3dgs-pipeline"
+  },
+  "extensionsUsed": [
+    "3DTILES_content_gltf"
+  ],
+  "extensionsRequired": [
+    "3DTILES_content_gltf"
+  ],
+  "extensions": {
+    "3DTILES_content_gltf": {
+      "extensionsUsed": [
+        "KHR_gaussian_splatting",
+        "KHR_gaussian_splatting_compression_spz_2"
+      ],
+      "extensionsRequired": [
+        "KHR_gaussian_splatting",
+        "KHR_gaussian_splatting_compression_spz_2"
+      ]
+    }
+  },
+  "geometricError": 1000.0,
+  "root": {
+    "transform": [
+      -0.9572032945778854,
+      -0.28941640044966666,
+      0.0,
+      0.0,
+      -0.031231676040124244,
+      0.10329429553525002,
+      0.9941603849085927,
+      0.0,
+      -0.2877263200699,
+      0.9516135957733236,
+      -0.10791259925698594,
+      0.0,
+      -1835229.423721721,
+      6069758.479351334,
+      -683700.3753499187,
+      1.0
+    ],
+    "boundingVolume": {
+      "box": [
+        2.230832099914551,
+        80.00000214576721,
+        11.241315484046936,
+        17.91452121734619,
+        0,
+        0,
+        0,
+        82.01782011985779,
+        0,
+        0,
+        0,
+        13.758350729942322
+      ]
+    },
+    "geometricError": 0.0,
+    "refine": "ADD",
+    "content": {
+      "uri": "content.glb"
+    }
+  }
+}

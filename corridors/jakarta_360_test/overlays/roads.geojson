@@ -1,0 +1,1738 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8827323,
+            -6.1601035
+          ],
+          [
+            106.8830105,
+            -6.1595184
+          ],
+          [
+            106.8830911,
+            -6.1593488
+          ],
+          [
+            106.8833685,
+            -6.1588768
+          ],
+          [
+            106.8835173,
+            -6.1586342
+          ],
+          [
+            106.883633,
+            -6.1584391
+          ],
+          [
+            106.8838155,
+            -6.1581289
+          ],
+          [
+            106.8838407,
+            -6.1580861
+          ],
+          [
+            106.8839195,
+            -6.1579564
+          ],
+          [
+            106.8839811,
+            -6.1578535
+          ],
+          [
+            106.8841471,
+            -6.1575885
+          ],
+          [
+            106.8842113,
+            -6.1574828
+          ],
+          [
+            106.8843978,
+            -6.1571755
+          ],
+          [
+            106.8844048,
+            -6.157164
+          ],
+          [
+            106.8845461,
+            -6.156953
+          ],
+          [
+            106.8846822,
+            -6.1567397
+          ],
+          [
+            106.8848407,
+            -6.1564847
+          ],
+          [
+            106.8850789,
+            -6.1561202
+          ],
+          [
+            106.8851252,
+            -6.1560494
+          ],
+          [
+            106.885286,
+            -6.155795
+          ],
+          [
+            106.885377,
+            -6.1556241
+          ],
+          [
+            106.8854506,
+            -6.1555081
+          ],
+          [
+            106.8855139,
+            -6.1554082
+          ],
+          [
+            106.8856935,
+            -6.1550731
+          ],
+          [
+            106.8857396,
+            -6.1550074
+          ],
+          [
+            106.8858713,
+            -6.154879
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 496592226,
+        "highway": "trunk",
+        "name": "Jalan Yos Sudarso",
+        "lanes": 2,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": 10.0,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8843978,
+            -6.1571755
+          ],
+          [
+            106.8842603,
+            -6.1570968
+          ],
+          [
+            106.8835804,
+            -6.1567075
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 557834330,
+        "highway": "service",
+        "name": null,
+        "lanes": 2,
+        "lanes_tagged": false,
+        "oneway": false,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.883633,
+            -6.1584391
+          ],
+          [
+            106.8834181,
+            -6.1582995
+          ],
+          [
+            106.8833081,
+            -6.1582422
+          ],
+          [
+            106.883239,
+            -6.1582115
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 557834340,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8843582,
+            -6.1565395
+          ],
+          [
+            106.8844608,
+            -6.1566055
+          ],
+          [
+            106.8845039,
+            -6.1566312
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 557834358,
+        "highway": "service",
+        "name": null,
+        "lanes": 2,
+        "lanes_tagged": false,
+        "oneway": false,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8843588,
+            -6.1568442
+          ],
+          [
+            106.8845039,
+            -6.1566312
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 557834359,
+        "highway": "service",
+        "name": null,
+        "lanes": 2,
+        "lanes_tagged": false,
+        "oneway": false,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8843588,
+            -6.1568442
+          ],
+          [
+            106.8842992,
+            -6.1568061
+          ],
+          [
+            106.8841135,
+            -6.1566944
+          ],
+          [
+            106.8841051,
+            -6.1566868
+          ],
+          [
+            106.8841034,
+            -6.1566755
+          ],
+          [
+            106.8841044,
+            -6.1566631
+          ],
+          [
+            106.8841198,
+            -6.1566181
+          ],
+          [
+            106.884149,
+            -6.1565328
+          ],
+          [
+            106.8841477,
+            -6.1565108
+          ],
+          [
+            106.8841356,
+            -6.1564888
+          ],
+          [
+            106.883913,
+            -6.1563688
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 557834360,
+        "highway": "service",
+        "name": null,
+        "lanes": 2,
+        "lanes_tagged": false,
+        "oneway": false,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8839195,
+            -6.1579564
+          ],
+          [
+            106.8838593,
+            -6.1579092
+          ],
+          [
+            106.8837819,
+            -6.1578496
+          ],
+          [
+            106.8837671,
+            -6.1578458
+          ],
+          [
+            106.8837551,
+            -6.1578512
+          ],
+          [
+            106.8836716,
+            -6.1579672
+          ],
+          [
+            106.8836719,
+            -6.1579818
+          ],
+          [
+            106.8836804,
+            -6.1579946
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 557834361,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8828134,
+            -6.1599941
+          ],
+          [
+            106.8828864,
+            -6.1598627
+          ],
+          [
+            106.8831619,
+            -6.1594075
+          ],
+          [
+            106.8831776,
+            -6.1593797
+          ],
+          [
+            106.8832317,
+            -6.1592969
+          ],
+          [
+            106.883441,
+            -6.1589622
+          ],
+          [
+            106.8836696,
+            -6.1585915
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 562942144,
+        "highway": "trunk",
+        "name": "Jalan Yos Sudarso",
+        "lanes": 1,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8836696,
+            -6.1585915
+          ],
+          [
+            106.8837129,
+            -6.1585237
+          ],
+          [
+            106.8840478,
+            -6.1579746
+          ],
+          [
+            106.8847384,
+            -6.1568319
+          ],
+          [
+            106.8848431,
+            -6.1566733
+          ],
+          [
+            106.8849303,
+            -6.1565226
+          ],
+          [
+            106.8849795,
+            -6.1564474
+          ],
+          [
+            106.8850355,
+            -6.1563619
+          ],
+          [
+            106.8852271,
+            -6.1560228
+          ],
+          [
+            106.8853075,
+            -6.1558851
+          ],
+          [
+            106.8854363,
+            -6.1556604
+          ],
+          [
+            106.8854668,
+            -6.1556071
+          ],
+          [
+            106.8855666,
+            -6.1554459
+          ],
+          [
+            106.8856195,
+            -6.1553563
+          ],
+          [
+            106.8856324,
+            -6.1553344
+          ],
+          [
+            106.8856716,
+            -6.1552714
+          ],
+          [
+            106.8858118,
+            -6.1550266
+          ],
+          [
+            106.8858713,
+            -6.154879
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 562942145,
+        "highway": "trunk",
+        "name": "Jalan Yos Sudarso",
+        "lanes": 1,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8861575,
+            -6.1549792
+          ],
+          [
+            106.8859077,
+            -6.1554217
+          ],
+          [
+            106.8858742,
+            -6.1554744
+          ],
+          [
+            106.8858312,
+            -6.1555408
+          ],
+          [
+            106.8856576,
+            -6.1558091
+          ],
+          [
+            106.8856202,
+            -6.1558669
+          ],
+          [
+            106.8853162,
+            -6.1563367
+          ],
+          [
+            106.8850755,
+            -6.1567085
+          ],
+          [
+            106.8847574,
+            -6.1572001
+          ],
+          [
+            106.8845006,
+            -6.157597
+          ],
+          [
+            106.8843058,
+            -6.157898
+          ],
+          [
+            106.8842749,
+            -6.1579475
+          ],
+          [
+            106.8840323,
+            -6.1583368
+          ],
+          [
+            106.8839974,
+            -6.158398
+          ],
+          [
+            106.8837802,
+            -6.1587788
+          ],
+          [
+            106.8833801,
+            -6.1594436
+          ],
+          [
+            106.8832454,
+            -6.1596737
+          ],
+          [
+            106.8830566,
+            -6.1599685
+          ],
+          [
+            106.882961,
+            -6.160114
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 566998354,
+        "highway": "trunk",
+        "name": "Jalan Yos Sudarso",
+        "lanes": 2,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": 10.0,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8844078,
+            -6.1554101
+          ],
+          [
+            106.8844776,
+            -6.1554941
+          ],
+          [
+            106.884495,
+            -6.1555394
+          ],
+          [
+            106.8844333,
+            -6.1558568
+          ],
+          [
+            106.8844481,
+            -6.1559194
+          ],
+          [
+            106.8845274,
+            -6.1559836
+          ],
+          [
+            106.8846922,
+            -6.1561168
+          ],
+          [
+            106.8847203,
+            -6.1561728
+          ],
+          [
+            106.8847217,
+            -6.1562235
+          ],
+          [
+            106.8846734,
+            -6.1563308
+          ],
+          [
+            106.8846774,
+            -6.1563795
+          ],
+          [
+            106.8847599,
+            -6.1564435
+          ],
+          [
+            106.8848407,
+            -6.1564847
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 688831025,
+        "highway": "service",
+        "name": null,
+        "lanes": 2,
+        "lanes_tagged": false,
+        "oneway": false,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8846822,
+            -6.1567397
+          ],
+          [
+            106.8845039,
+            -6.1566312
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 689577615,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8843588,
+            -6.1568442
+          ],
+          [
+            106.8845461,
+            -6.156953
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 689577616,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8840015,
+            -6.1575088
+          ],
+          [
+            106.8839332,
+            -6.1574832
+          ],
+          [
+            106.8832531,
+            -6.1571211
+          ],
+          [
+            106.8825719,
+            -6.1567581
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 723887082,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.88397,
+            -6.158345
+          ],
+          [
+            106.8833753,
+            -6.1593858
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 741811517,
+        "highway": "motorway",
+        "name": "Jalan Tol Lingkar Wiyoto Wiyono",
+        "lanes": 3,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 1,
+        "bridge": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8837937,
+            -6.1577498
+          ],
+          [
+            106.8839197,
+            -6.1578222
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 754338820,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8875149,
+            -6.1524959
+          ],
+          [
+            106.8865878,
+            -6.1540147
+          ],
+          [
+            106.8859998,
+            -6.1550069
+          ],
+          [
+            106.8855294,
+            -6.1558139
+          ],
+          [
+            106.8851799,
+            -6.1563934
+          ],
+          [
+            106.8846224,
+            -6.157311
+          ],
+          [
+            106.8842945,
+            -6.1578302
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 754971284,
+        "highway": "motorway",
+        "name": "Jalan Tol Lingkar Wiyoto Wiyono",
+        "lanes": 3,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 1,
+        "bridge": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8854668,
+            -6.1556071
+          ],
+          [
+            106.8854506,
+            -6.1555081
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 763984521,
+        "highway": "trunk_link",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8830105,
+            -6.1595184
+          ],
+          [
+            106.8830962,
+            -6.1594596
+          ],
+          [
+            106.8832612,
+            -6.1591875
+          ],
+          [
+            106.8833899,
+            -6.1589709
+          ],
+          [
+            106.883401,
+            -6.1589512
+          ],
+          [
+            106.8839286,
+            -6.1580893
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 810393113,
+        "highway": "motorway_link",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8839286,
+            -6.1580893
+          ],
+          [
+            106.8839854,
+            -6.1579968
+          ],
+          [
+            106.8842402,
+            -6.1575848
+          ],
+          [
+            106.8843931,
+            -6.1573195
+          ],
+          [
+            106.8846305,
+            -6.1569181
+          ],
+          [
+            106.884888,
+            -6.1565115
+          ],
+          [
+            106.8851032,
+            -6.1561754
+          ],
+          [
+            106.885184,
+            -6.1560894
+          ],
+          [
+            106.8852426,
+            -6.1560548
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 810393114,
+        "highway": "motorway_link",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 1,
+        "bridge": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8848407,
+            -6.1564847
+          ],
+          [
+            106.8849795,
+            -6.1564474
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 824405510,
+        "highway": "trunk_link",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8827052,
+            -6.155026
+          ],
+          [
+            106.8827885,
+            -6.1550601
+          ],
+          [
+            106.8828448,
+            -6.1550794
+          ],
+          [
+            106.8828958,
+            -6.1550968
+          ],
+          [
+            106.883051,
+            -6.155161
+          ],
+          [
+            106.8831224,
+            -6.1551961
+          ],
+          [
+            106.8831854,
+            -6.1552248
+          ],
+          [
+            106.883229,
+            -6.1552494
+          ],
+          [
+            106.8832585,
+            -6.1552708
+          ],
+          [
+            106.8832965,
+            -6.1552803
+          ],
+          [
+            106.8833296,
+            -6.1552828
+          ],
+          [
+            106.8834295,
+            -6.1552674
+          ],
+          [
+            106.883459,
+            -6.1552641
+          ],
+          [
+            106.8834878,
+            -6.1552688
+          ],
+          [
+            106.8835453,
+            -6.1552803
+          ],
+          [
+            106.8836092,
+            -6.1552961
+          ],
+          [
+            106.8836548,
+            -6.1553094
+          ],
+          [
+            106.8837071,
+            -6.1553194
+          ],
+          [
+            106.883752,
+            -6.1553221
+          ],
+          [
+            106.8837954,
+            -6.155325
+          ],
+          [
+            106.8838436,
+            -6.1553255
+          ],
+          [
+            106.8838593,
+            -6.1553214
+          ],
+          [
+            106.8838748,
+            -6.1553141
+          ],
+          [
+            106.8838841,
+            -6.1553084
+          ],
+          [
+            106.8839,
+            -6.1552963
+          ],
+          [
+            106.8839861,
+            -6.1551761
+          ],
+          [
+            106.8839968,
+            -6.1551644
+          ],
+          [
+            106.8840083,
+            -6.1551537
+          ],
+          [
+            106.884037,
+            -6.1551404
+          ],
+          [
+            106.8840491,
+            -6.1551361
+          ],
+          [
+            106.8840799,
+            -6.1551328
+          ],
+          [
+            106.8841215,
+            -6.1551274
+          ],
+          [
+            106.8841966,
+            -6.1551214
+          ],
+          [
+            106.8843368,
+            -6.1551168
+          ],
+          [
+            106.8844689,
+            -6.1551168
+          ],
+          [
+            106.8845947,
+            -6.1551136
+          ],
+          [
+            106.8846311,
+            -6.1551161
+          ],
+          [
+            106.884664,
+            -6.1551254
+          ],
+          [
+            106.8847129,
+            -6.1551514
+          ],
+          [
+            106.8848196,
+            -6.1552248
+          ],
+          [
+            106.8850053,
+            -6.1553548
+          ],
+          [
+            106.885177,
+            -6.1554734
+          ],
+          [
+            106.8852916,
+            -6.1555533
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 939666888,
+        "highway": "residential",
+        "name": "Jalan Pulo Besar 1",
+        "lanes": 1,
+        "lanes_tagged": true,
+        "oneway": false,
+        "width_m": 3.0,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.883239,
+            -6.1582115
+          ],
+          [
+            106.8830761,
+            -6.1581168
+          ],
+          [
+            106.8828839,
+            -6.1579949
+          ],
+          [
+            106.8828765,
+            -6.1579642
+          ],
+          [
+            106.8828806,
+            -6.1579349
+          ],
+          [
+            106.8829232,
+            -6.1578245
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 952003159,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8837937,
+            -6.1577498
+          ],
+          [
+            106.8839332,
+            -6.1574832
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 974943111,
+        "highway": "service",
+        "name": null,
+        "lanes": 2,
+        "lanes_tagged": false,
+        "oneway": false,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.88397,
+            -6.158345
+          ],
+          [
+            106.88398,
+            -6.1584015
+          ],
+          [
+            106.8839817,
+            -6.1584285
+          ],
+          [
+            106.8839793,
+            -6.1584522
+          ],
+          [
+            106.8839787,
+            -6.1584582
+          ],
+          [
+            106.883977,
+            -6.1584736
+          ],
+          [
+            106.8839753,
+            -6.1584888
+          ],
+          [
+            106.8839686,
+            -6.1585275
+          ],
+          [
+            106.8839028,
+            -6.1586546
+          ],
+          [
+            106.8836766,
+            -6.1590766
+          ],
+          [
+            106.8835143,
+            -6.1593793
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 974952890,
+        "highway": "motorway_link",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 1,
+        "bridge": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8824632,
+            -6.1569688
+          ],
+          [
+            106.8830532,
+            -6.1573691
+          ],
+          [
+            106.8837937,
+            -6.1577498
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1031063128,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8832847,
+            -6.1593185
+          ],
+          [
+            106.8846232,
+            -6.1570904
+          ],
+          [
+            106.8851022,
+            -6.1562859
+          ],
+          [
+            106.8851539,
+            -6.1562004
+          ],
+          [
+            106.8852426,
+            -6.1560548
+          ],
+          [
+            106.88557,
+            -6.1555201
+          ],
+          [
+            106.8857521,
+            -6.1552368
+          ],
+          [
+            106.8864463,
+            -6.1540851
+          ],
+          [
+            106.8866369,
+            -6.1537595
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1221523255,
+        "highway": "motorway",
+        "name": "Jalan Tol Lingkar Wiyoto Wiyono",
+        "lanes": 3,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 1,
+        "bridge": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8842945,
+            -6.1578302
+          ],
+          [
+            106.88397,
+            -6.158345
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1221537165,
+        "highway": "motorway",
+        "name": "Jalan Tol Lingkar Wiyoto Wiyono",
+        "lanes": 4,
+        "lanes_tagged": true,
+        "oneway": true,
+        "width_m": null,
+        "layer": 1,
+        "bridge": true
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8849885,
+            -6.1560809
+          ],
+          [
+            106.8848699,
+            -6.1560294
+          ],
+          [
+            106.8846895,
+            -6.1559648
+          ],
+          [
+            106.8846419,
+            -6.1559341
+          ],
+          [
+            106.8846271,
+            -6.1559001
+          ],
+          [
+            106.8846251,
+            -6.1558268
+          ],
+          [
+            106.8846586,
+            -6.1556774
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1373786290,
+        "highway": "service",
+        "name": null,
+        "lanes": 2,
+        "lanes_tagged": false,
+        "oneway": false,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8836804,
+            -6.1579946
+          ],
+          [
+            106.8837856,
+            -6.1580542
+          ],
+          [
+            106.8838407,
+            -6.1580861
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1382369081,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8834127,
+            -6.1578728
+          ],
+          [
+            106.8838155,
+            -6.1581289
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1382508655,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.883239,
+            -6.1582115
+          ],
+          [
+            106.8832666,
+            -6.1581589
+          ],
+          [
+            106.8832934,
+            -6.1581122
+          ],
+          [
+            106.8834074,
+            -6.1579208
+          ],
+          [
+            106.8834127,
+            -6.1578728
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1382508656,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8850789,
+            -6.1561202
+          ],
+          [
+            106.8849885,
+            -6.1560809
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1526247031,
+        "highway": "service",
+        "name": null,
+        "lanes": 2,
+        "lanes_tagged": false,
+        "oneway": false,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8852916,
+            -6.1555533
+          ],
+          [
+            106.885377,
+            -6.1556241
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1526248728,
+        "highway": "residential",
+        "name": "Jalan Pulo Besar 1",
+        "lanes": 1,
+        "lanes_tagged": true,
+        "oneway": false,
+        "width_m": 3.0,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8841471,
+            -6.1575885
+          ],
+          [
+            106.8840015,
+            -6.1575088
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1526512249,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            106.8839197,
+            -6.1578222
+          ],
+          [
+            106.8839811,
+            -6.1578535
+          ]
+        ]
+      },
+      "properties": {
+        "kind": "road",
+        "osm_id": 1526512250,
+        "highway": "service",
+        "name": null,
+        "lanes": 1,
+        "lanes_tagged": false,
+        "oneway": true,
+        "width_m": null,
+        "layer": 0,
+        "bridge": false
+      }
+    }
+  ],
+  "attribution": "\u00a9 OpenStreetMap contributors (ODbL)"
+}

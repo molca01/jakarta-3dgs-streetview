@@ -1,0 +1,22 @@
+{
+  "corridors": [
+    {
+      "id": "demo_synthetic",
+      "display_name": "Demo (synthetic street, Jl. Thamrin)",
+      "camera_type": "regular",
+      "manifest_url": "demo_synthetic/corridor_manifest.json"
+    },
+    {
+      "id": "jakarta_360_test",
+      "display_name": "Jakarta Track B (360\u00b0 Street View)",
+      "camera_type": "equirectangular_360",
+      "manifest_url": "jakarta_360_test/corridor_manifest.json"
+    },
+    {
+      "id": "jakarta_regular_test",
+      "display_name": "Jakarta Track A (Regular Perspective)",
+      "camera_type": "regular",
+      "manifest_url": "jakarta_regular_test/corridor_manifest.json"
+    }
+  ]
+}
