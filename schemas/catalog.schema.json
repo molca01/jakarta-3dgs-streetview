@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://molca.id/schemas/jdtp/catalog/0",
+  "title": "J-DTP tile store: index and per-chunk catalog (v0)",
+  "description": "Written by `pipeline publish`, read by DT Traffic's 3D view. A store is plain files (object storage + CDN, or a local folder): <store>/index.json, <store>/<chunk>/catalog.json, <store>/<chunk>/<capture>/tileset.json. Chunks are cells of the indonesia-3d national grid, 0.05 deg, origin 94 E / 12 S: id c<col>_<row>, col = floor((lon-94)/0.05), row = floor((lat+12)/0.05). Heights are WGS84 ellipsoidal metres. Tilesets are self-contained 3D Tiles 1.1 (root.transform = calibrated ENU -> ECEF).",
+  "oneOf": [{ "$ref": "#/$defs/index" }, { "$ref": "#/$defs/catalog" }],
+  "$defs": {
+    "box": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "description": "[west, south, east, north] degrees" },
+    "index": {
+      "type": "object",
+      "required": ["schema", "chunks"],
+      "properties": {
+        "schema": { "const": "jdtp.tiles-index/0" },
+        "chunks": {
+          "type": "object",
+          "propertyNames": { "pattern": "^c\\d+_\\d+$" },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["catalog", "box", "reconstructions"],
+            "properties": {
+              "catalog": { "type": "string", "description": "relative to the store root" },
+              "box": { "$ref": "#/$defs/box" },
+              "reconstructions": { "type": "integer", "minimum": 0 },
+              "updated": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "required": ["schema", "chunk", "box", "reconstructions"],
+      "properties": {
+        "schema": { "const": "jdtp.catalog/0" },
+        "chunk": { "type": "string", "pattern": "^c\\d+_\\d+$" },
+        "box": { "$ref": "#/$defs/box" },
+        "reconstructions": { "type": "array", "items": { "$ref": "#/$defs/reconstruction" }, "description": "newest capture first" }
+      }
+    },
+    "reconstruction": {
+      "type": "object",
+      "required": ["id", "name", "captured", "method", "tileset", "ground_h", "path"],
+      "properties": {
+        "id": { "type": "string", "description": "<capture date>_<slug>, unique within the chunk" },
+        "name": { "type": "string" },
+        "captured": { "type": "string", "format": "date" },
+        "published": { "type": "string", "format": "date-time" },
+        "method": { "enum": ["3dgs", "mesh"] },
+        "source": {
+          "type": "object",
+          "properties": {
+            "camera": { "type": ["string", "null"], "description": "regular | equirectangular_360 | ..." },
+            "georeference": { "type": "string", "description": "gps | manual_anchors_provisional | ..." }
+          }
+        },
+        "tileset": { "type": "string", "description": "relative to the chunk folder" },
+        "splats": { "type": "integer" },
+        "bytes": { "type": "integer" },
+        "length_m": { "type": "number" },
+        "ground_h": { "type": ["number", "null"], "description": "median road-surface height, ellipsoidal m: the ground for a consumer without terrain" },
+        "path": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }, "description": "capture path [lon, lat, h], ~60 points" },
+        "coverage": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "description": "closed [lon, lat] ring the reconstruction covers" },
+        "metrics": {
+          "type": "object",
+          "properties": {
+            "colmap_registration_rate": { "type": "number" },
+            "gps_alignment_rmse_m": { "type": "number" },
+            "val_psnr_db": { "type": "number" }
+          }
+        },
+        "licence": { "type": "string" }
+      }
+    }
+  }
+}

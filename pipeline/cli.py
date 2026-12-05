@@ -109,6 +109,12 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("colab-prep", help="build chunk datasets + one Colab gsplat job per chunk")
     c.add_argument("--config", type=Path, required=True)
     c.add_argument("--data-url", default="", help="URL of the chunk zip instead of embedding it (one chunk only)")
+    pb = sub.add_parser("publish", help="publish an exported corridor into the tile store (index + per-chunk catalog)")
+    pb.add_argument("--corridor-dir", type=Path, required=True)
+    pb.add_argument("--store", type=Path, required=True, help="tile store root (a local folder mirrored to the CDN)")
+    pb.add_argument("--capture-id", default=None, help="default: <capture date>_<corridor id>")
+    pb.add_argument("--captured", default=None, help="capture date YYYY-MM-DD (default: the manifest's)")
+    pb.add_argument("--licence", default="internal")
     b = sub.add_parser("benchmark", help="write reports/ab_benchmark.md")
     b.add_argument("--configs", type=Path, nargs="+", required=True)
     b.add_argument("--out", type=Path, default=Path("reports/ab_benchmark.md"))
@@ -129,6 +135,9 @@ def main(argv: list[str] | None = None) -> int:
             write_road_overlay(args.corridor_dir)
         if args.only in (None, "buildings"):
             write_building_overlay(args.corridor_dir)
+    elif args.cmd == "publish":
+        from .publish import publish_corridor
+        print(publish_corridor(args.corridor_dir, args.store, args.capture_id, args.captured, args.licence))
     elif args.cmd == "colab-prep":
         import importlib.util
         from .config import REPO_ROOT
