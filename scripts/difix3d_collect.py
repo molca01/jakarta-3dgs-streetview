@@ -29,6 +29,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--fov", type=float, default=90.0, help="field of view the renders were made with")
+    ap.add_argument("--tags", default="", help="comma-separated rounds to pool (difix3d/<tag>/), e.g. r1,r2")
     a = ap.parse_args()
     cfg = load_config(a.config)
     d = work_dirs(cfg).root / "difix3d"
@@ -36,14 +37,15 @@ def main() -> None:
     out = reset_dir(d / "train")
     (out / "images").mkdir()
     views = []
-    for v in json.loads((d / "novel.json").read_text()):
-        src = d / "fixed" / f"{v['id']}.jpg"
+    rounds = [(t, v) for t in a.tags.split(",") for v in json.loads((d / t / "novel.json").read_text())]
+    for tag, v in rounds:
+        src = d / tag / "fixed" / f"{v['id']}.jpg"
         if not src.exists():
             continue
         bgr = cv2.imread(str(src), cv2.IMREAD_COLOR)
         h, w = bgr.shape[:2]
         alpha = np.where(sky(bgr) > 0, 0, 255).astype(np.uint8)
-        name = f"gen_{v['id']}.png"
+        name = f"gen_{tag + '_' if tag else ''}{v['id']}.png"
         cv2.imwrite(str(out / "images" / name), np.dstack([bgr, alpha]))
         f = 0.5 * w / math.tan(math.radians(a.fov) / 2)
         views.append({"name": name, "qvec": v["qvec"], "tvec": v["tvec"],

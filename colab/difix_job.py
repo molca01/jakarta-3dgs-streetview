@@ -47,10 +47,13 @@ print(len(DATA["items"]), "renders,", len(DATA["photos"]), "photos", flush=True)
 img = lambda b: Image.open(io.BytesIO(base64.b64decode(b))).convert("RGB")
 os.makedirs("outputs", exist_ok=True)
 for item in DATA["items"]:
+    if os.path.exists(f"outputs/{item['id']}_difix.png"):  # rerun on the same runtime after a dropped connection
+        continue
     t = time.time()
-    out = pipe("remove degradation", image=img(item["render"]), ref_image=img(DATA["photos"][item["photo"]]),
+    render = img(item["render"])
+    out = pipe("remove degradation", image=render, ref_image=img(DATA["photos"][item["photo"]]),
                num_inference_steps=1, timesteps=[199], guidance_scale=0.0).images[0]
-    out = out.resize((512, 512), Image.LANCZOS)
+    out = out.resize(render.size, Image.LANCZOS)
     out.save(f"outputs/{item['id']}_difix.png")
     buf = io.BytesIO(); out.save(buf, "JPEG", quality=88)
     print(f"==IMG {item['id']}_difix.jpg==", flush=True)

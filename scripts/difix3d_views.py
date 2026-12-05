@@ -36,6 +36,7 @@ def main() -> None:
     ap.add_argument("--cams", default="0,2,4,6", help="rig camera indices to use (all for regular footage)")
     ap.add_argument("--lane", type=float, default=2.5)
     ap.add_argument("--up", type=float, default=0.5)
+    ap.add_argument("--tag", default="", help="round name: views go to difix3d/<tag>/ (progressive rounds)")
     a = ap.parse_args()
     cfg = load_config(a.config)
     wd = work_dirs(cfg)
@@ -52,6 +53,7 @@ def main() -> None:
     ego_rows = ego_rows_fn(cfg, meta)
     out = wd.root / "difix3d"
     (out / "refs").mkdir(parents=True, exist_ok=True)
+    (out / a.tag).mkdir(parents=True, exist_ok=True)
 
     views, used = [], set()
     for s_at in np.arange(a.step / 2, seg[-1], a.step):
@@ -83,8 +85,8 @@ def main() -> None:
                 views.append({"id": f"{Path(im.name).stem}_{side}", "ref": ref.name, "s_m": round(float(seg[k]), 1),
                               "view": ",".join(f"{v:.4f}" for v in (*cn, *fwd, *up)),
                               "qvec": rotmat2qvec(R).tolist(), "tvec": (-R @ cn).tolist()})
-    (out / "novel.json").write_text(json.dumps(views, indent=1))
-    print(f"{len(views)} novel views -> {out / 'novel.json'}")
+    (out / a.tag / "novel.json").write_text(json.dumps(views, indent=1))
+    print(f"{len(views)} novel views -> {out / a.tag / 'novel.json'}")
 
 
 if __name__ == "__main__":

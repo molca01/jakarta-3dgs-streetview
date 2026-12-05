@@ -1,4 +1,4 @@
-# Difix3D+ loop on Track B: one round, no real gain
+# Difix3D+ loop on Track B: no real gain, one round or three
 
 Date: 2026-12-05. Track B (347 m, 360° rig). The model before the loop already had the transparency fix (doc 07).
 
@@ -38,10 +38,35 @@ Date: 2026-12-05. Track B (347 m, 360° rig). The model before the loop already 
 - **The paper's gains are progressive.** Difix3D+ repeats render → repair → train over several rounds, moving the poses outward a little each round. The final "+" step is a Difix pass on every rendered frame at view time, which is where most of the visual gain comes from. We ran one round, two lanes out at once, and no viewer-side pass.
 - **Most of the remaining artefacts are about coverage.** One pass of a single clip leaves gaps behind objects. A second drive in another lane fixes that with real pixels, and a 360° camera with GPS (doc 06, pilot slide) is the cheaper route to quality than generated views.
 
-If it is tried again:
-- run 2–3 rounds at 1 m, then 2 m, then 3 m offsets;
-- repair at 768 px;
-- weight or limit the generated views;
-- start each round from the previous model, not from scratch.
+## Follow-up: three progressive rounds (2026-12-05)
+
+The suggested retry, run in full:
+- **Offsets:** 1 m, then 2 m, then 3 m, raised 0.2 / 0.35 / 0.5 m.
+- **Renders:** each round rendered from the previous round's model.
+- **Repair:** Difix at 768 px.
+- **Training:** each round pooled every repaired view so far: 196, then 336, then 532 views.
+- **Limits:** Brush cannot start from an existing model, so each round retrained from scratch.
+- **Round 2 gap:** the Colab runtime dropped after 140 of 196 views, so round 2 used 140.
+- **Cost:** about 3 Colab units, 26–29 min of T4 per round.
+
+Usage: `difix3d_views.py --lane 2 --up 0.35 --tag r2`, `difix3d_job.py --tag r2 --size 768`, `difix3d_fetch.py --tag r2`, `difix3d_collect.py --tags r1,r2`.
+
+| Model | Real-pose PSNR (mean, dB) |
+|---|---|
+| before (trackB_v2) | 16.93 |
+| one round, 512 px (above) | 16.42 |
+| round 1 (1 m) | 16.15 |
+| round 2 (1 + 2 m) | 17.28 |
+| round 3 (1 + 2 + 3 m) | 16.62 |
+
+**Run-to-run spread.** A single view moves by up to 2.5 dB between retrains: v3 scored 16.7, 18.3, 19.2 and 18.9 across runs. Differences in the mean of a few tenths are therefore noise.
+
+**Held-out offset views.** The result is mixed:
+- Better: in later rounds, the dark smear under the flyover is somewhat lighter, and a few road patches are cleaner.
+- Worse: at the 3 m round, Difix painted magenta and green patches onto the tower facades, and training baked them into the model.
+
+The repaired images look much better than the renders. Even so, the trained model barely moves toward them, and once the offsets get large enough to matter, the repairs start inventing detail.
+
+**Decision.** The original model stays live. Round models stay on the bench (`viewer/public/bench/trackB_r1/r2/r3.sog`) for comparison.
 
 Difix (`nvidia/difix_ref`) is research-licensed. Generated pixels must never be used for measurement.

@@ -28,12 +28,11 @@ from difix_job import JOB  # noqa: E402  (same runner: /content/difix_data/*.jso
 from pipeline.common import work_dirs  # noqa: E402
 from pipeline.config import load_config  # noqa: E402
 
-SIZE = 512
 SHARD_B64 = 470_000
 
 
-def b64(path: Path) -> str:
-    im = cv2.resize(cv2.imread(str(path)), (SIZE, SIZE), interpolation=cv2.INTER_AREA)
+def b64(path: Path, size: int) -> str:
+    im = cv2.resize(cv2.imread(str(path)), (size, size), interpolation=cv2.INTER_AREA)
     return base64.b64encode(cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()).decode()
 
 
@@ -41,14 +40,16 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--every", type=int, default=2)
+    ap.add_argument("--size", type=int, default=512, help="px sent to Difix (and returned)")
+    ap.add_argument("--tag", default="", help="round name: difix3d/<tag>/novel.json, renders difix/<tag>_<id>.png")
     a = ap.parse_args()
     cfg = load_config(a.config)
     root = work_dirs(cfg).root
-    views = json.loads((root / "difix3d" / "novel.json").read_text())
+    views = json.loads((root / "difix3d" / a.tag / "novel.json").read_text())
     stations = sorted({v["s_m"] for v in views})
     keep = set(stations[::a.every])
     views = [v for v in views if v["s_m"] in keep]
-    render = lambda v: root / "difix" / f"d3r_{v['id']}.png"
+    render = lambda v: root / "difix" / f"{a.tag or 'd3r'}_{v['id']}.png"
     views = [v for v in views if render(v).exists()]
 
     cdir = ROOT / "work" / "colab"
@@ -57,8 +58,8 @@ def main() -> None:
         old.unlink()
     shards, cur, size, sent = [], {"photos": {}, "items": []}, 0, set()
     for v in views:
-        add = [] if v["ref"] in sent else [("photo", v["ref"], b64(root / "difix3d" / "refs" / v["ref"]))]
-        add.append(("item", v["id"], b64(render(v))))
+        add = [] if v["ref"] in sent else [("photo", v["ref"], b64(root / "difix3d" / "refs" / v["ref"], a.size))]
+        add.append(("item", v["id"], b64(render(v), a.size)))
         n = sum(len(x[2]) for x in add)
         if size + n > SHARD_B64 and size:
             shards.append(cur)

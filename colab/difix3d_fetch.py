@@ -22,8 +22,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--log", required=True)
+    ap.add_argument("--tag", default="", help="round name: difix3d/<tag>/fixed")
     a = ap.parse_args()
-    out = work_dirs(load_config(a.config)).root / "difix3d" / "fixed"
+    out = work_dirs(load_config(a.config)).root / "difix3d" / a.tag / "fixed"
     out.mkdir(parents=True, exist_ok=True)
     text = Path(a.log).expanduser().read_text(encoding="utf-8", errors="replace")
     n = 0
