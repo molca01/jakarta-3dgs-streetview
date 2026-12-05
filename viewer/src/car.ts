@@ -124,7 +124,7 @@ export class CarRig {
   private loading?: Promise<void>;
   private cam?: Vec3; // smoothed camera position (local)
 
-  constructor(private readonly viewer: Cesium.Viewer, private readonly url = "/models/car.glb") {}
+  constructor(private readonly viewer: Cesium.Viewer, private readonly url = `${import.meta.env.BASE_URL}models/car.glb`) {}
 
   private async ensureModel(): Promise<void> {
     if (this.model || this.loading) return this.loading;

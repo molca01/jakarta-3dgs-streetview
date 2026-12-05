@@ -14,7 +14,7 @@ import { DEFAULT_TRANSITION_CONFIG, TransitionController } from "./transition_co
 
 const GOOGLE_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
 const ION_TOKEN = import.meta.env.VITE_CESIUM_ION_TOKEN as string | undefined;
-const CORRIDORS_BASE = "/corridors";
+const CORRIDORS_BASE = `${import.meta.env.BASE_URL}corridors`;
 const FLY_IN_SECONDS = 3.0;
 const JAKARTA = Cesium.Cartesian3.fromDegrees(106.8272, -6.1754, 3500);
 

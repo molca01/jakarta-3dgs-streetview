@@ -14,7 +14,7 @@ interface TrajPoint { s_m: number; pos: [number, number, number]; forward: [numb
 
 const q = new URLSearchParams(location.search);
 const corridor = q.get("corridor") ?? "jakarta_360_test";
-const splatUrl = q.get("splats") ?? "/bench/trackB.sog";
+const splatUrl = q.get("splats") ?? `${import.meta.env.BASE_URL}bench/trackB.sog`;
 const hud = document.getElementById("hud")!;
 const EYE = 1.8;
 const SPEED = Number(q.get("speed") ?? BENCH_SPEED_MPS);
@@ -49,7 +49,7 @@ function place(cam: pc.Entity, traj: TrajPoint[], s: number, lat = 0, yawDeg = 0
 }
 
 async function main(): Promise<void> {
-  const manifest = await (await fetch(`/corridors/${corridor}/corridor_manifest.json`)).json();
+  const manifest = await (await fetch(`${import.meta.env.BASE_URL}corridors/${corridor}/corridor_manifest.json`)).json();
   const traj: TrajPoint[] = manifest.trajectory_enu;
   const length = traj[traj.length - 1].s_m;
 
