@@ -5,6 +5,7 @@ Publish an exported corridor into the shared tile store (schemas/catalog.schema.
     <store>/<chunk>/catalog.json               the reconstructions of one chunk
     <store>/<chunk>/<capture>/tileset.json     one 3D Tiles 1.1 tileset, calibration baked in
     <store>/<chunk>/<capture>/<part>.glb       its splat contents (copied as exported)
+    <store>/<chunk>/<capture>/occupancy.bin    what of it is solid, for analysis (pipeline/occupancy.py)
 
 The chunk is the cell of the indonesia-3d national build grid that DT Traffic uses (0.05 deg,
 ids like c256_115). The published tileset is self-contained: root.transform is the calibrated
@@ -24,6 +25,8 @@ import struct
 import numpy as np
 
 from .geo import enu_to_ecef_matrix, ecef_to_geodetic
+from .occupancy import build_occupancy
+from .splats import concat, decode_spz
 
 GRID_DEG = 0.05
 GRID_LON0, GRID_LAT0 = 94.0, -12.0  # origin of the indonesia-3d grid (c256_115 = 106.80..106.85 E, 6.25..6.20 S)
@@ -118,6 +121,11 @@ def publish_corridor(corridor_dir: Path, store: Path, capture_id: str | None = N
     (out / "tileset.json").write_text(json.dumps(tileset, indent=1), encoding="utf-8")
 
     traj = np.array([p["pos"] for p in man.get("trajectory_enu", [])], float)
+    occupancy = None
+    if len(traj):
+        bits, occupancy = build_occupancy(concat([decode_spz((out / f).read_bytes()) for f in spz]), traj)
+        (out / "occupancy.bin").write_bytes(bits)
+        occupancy = {"url": f"{capture_id}/occupancy.bin", **occupancy}
     geo = _to_wgs84(local, traj) if len(traj) else np.zeros((0, 3))
     step = max(1, len(geo) // 60)
     line = [[round(g[1], 7), round(g[0], 7), round(g[2], 2)] for g in geo[::step]]
@@ -143,6 +151,7 @@ def publish_corridor(corridor_dir: Path, store: Path, capture_id: str | None = N
         "ground_h": round(float(np.median(geo[:, 2])), 2) if len(geo) else None,
         "path": line,
         "coverage": man.get("clipping_polygon_wgs84", []),
+        **({"occupancy": occupancy} if occupancy else {}),
         "metrics": {k: m[k] for k in ("colmap_registration_rate", "gps_alignment_rmse_m", "val_psnr_db") if k in m},
         "licence": licence,
     }

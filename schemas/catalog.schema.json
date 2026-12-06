@@ -62,6 +62,21 @@
         "ground_h": { "type": ["number", "null"], "description": "median road-surface height, ellipsoidal m: the ground for a consumer without terrain" },
         "path": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }, "description": "capture path [lon, lat, h], ~60 points" },
         "coverage": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "description": "closed [lon, lat] ring the reconstruction covers" },
+        "occupancy": {
+          "type": "object",
+          "description": "what of the reconstruction is solid, for analysis (lines of sight, coverage): a bitset of axis-aligned voxels in the local frame local_to_ecef places (pipeline/occupancy.py)",
+          "required": ["url", "voxel_m", "origin", "dims", "ground_z"],
+          "properties": {
+            "url": { "type": "string", "description": "relative to the chunk's folder" },
+            "voxel_m": { "type": "number", "exclusiveMinimum": 0 },
+            "origin": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "local metres of voxel (0, 0, 0)'s lower corner" },
+            "dims": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "minItems": 3, "maxItems": 3 },
+            "ground_z": { "type": "number", "description": "the road surface, local metres (ground_h in the local frame)" },
+            "encoding": { "type": "string", "description": "bitset, x fastest then y then z, LSB first" },
+            "rule": { "type": "string", "description": "what makes a voxel solid" },
+            "solid": { "type": "integer", "minimum": 0 }
+          }
+        },
         "metrics": {
           "type": "object",
           "properties": {
